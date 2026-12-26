@@ -21,6 +21,15 @@ juce::Image loadImageFromBinary(const char* resourceName) {
     return {};
 }
 
+juce::Image loadFirstValidImage(std::initializer_list<const char*> names) {
+    for (const char* name : names) {
+        juce::Image img = loadImageFromBinary(name);
+        if (img.isValid())
+            return img;
+    }
+    return {};
+}
+
 juce::String u8(const char* s) {
     return juce::String::fromUTF8(s);
 }
@@ -246,7 +255,7 @@ void Roots96AudioProcessorEditor::loadSprites() {
     backgroundSprite   = loadImageFromBinary("roots96_panel_bg_png");
     plateBgSprite      = loadImageFromBinary("roots96_plate_bg_png");
     plateDarkBgSprite  = loadImageFromBinary("roots96_plate_dark_bg_png");
-    logoSprite         = loadImageFromBinary("roots96_logo_strip_png");
+    logoSprite         = loadFirstValidImage({ "logo_strip_png", "roots96_logo_strip_png" });
     logoBezelSprite    = loadImageFromBinary("roots96_logo_bezel_strip_png");
     dividerStripSprite = loadImageFromBinary("roots96_divider_strip_png");
     screwStripSprite   = loadImageFromBinary("roots96_screw_strip_png");
@@ -639,28 +648,37 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             g.setColour(chanColour.withAlpha(0.95f));
             g.setFont(Roots96Ui::makePanelFont(10.5f, true));
             g.drawText("CUSTOM SHOP // " + channelName.toUpperCase(),
-                       headBadgeRect.getX(), headBadgeRect.getY() + 9,
-                       headBadgeRect.getWidth(), 15, juce::Justification::centred);
+                       headBadgeRect.getX(), headBadgeRect.getY() + 7,
+                       headBadgeRect.getWidth(), 14, juce::Justification::centred);
 
             const auto titleRect = juce::Rectangle<int>(
-                headBadgeRect.getX(), headBadgeRect.getY() + 22,
-                headBadgeRect.getWidth(), 44);
+                headBadgeRect.getX() + 12, headBadgeRect.getY() + 21,
+                headBadgeRect.getWidth() - 24, headBadgeRect.getHeight() - 29);
 
-            juce::GlyphArrangement glyphs;
-            glyphs.addFittedText(Roots96Ui::makeBadgeFont(36.0f),
-                                 "ROOTS-96",
-                                 titleRect.toFloat(),
-                                 juce::Justification::centred,
-                                 1);
-            juce::Path titlePath;
-            glyphs.createPath(titlePath);
+            const bool useSpriteLogo = logoSprite.isValid()
+                                     && logoSprite.getWidth() > logoSprite.getHeight()
+                                     && logoSprite.getHeight() <= titleRect.getHeight() * 2;
 
-            g.setColour(juce::Colour(0xe6000000));
-            g.fillPath(titlePath, juce::AffineTransform::translation(1.5f, 2.0f));
-            g.setColour(juce::Colour(0xfffff6e5));
-            g.fillPath(titlePath);
-            g.setColour(chanColour.withAlpha(0.4f));
-            g.strokePath(titlePath, juce::PathStrokeType(0.8f));
+            if (useSpriteLogo) {
+                g.drawImage(logoSprite, titleRect.toFloat(), juce::RectanglePlacement::centred);
+            } else {
+                juce::GlyphArrangement glyphs;
+                glyphs.addFittedText(Roots96Ui::makeBadgeFont(36.0f),
+                                     "ROOTS-96",
+                                     titleRect.toFloat(),
+                                     juce::Justification::centred,
+                                     1,
+                                     0.7f);
+                juce::Path titlePath;
+                glyphs.createPath(titlePath);
+
+                g.setColour(juce::Colour(0xe6000000));
+                g.fillPath(titlePath, juce::AffineTransform::translation(1.5f, 2.0f));
+                g.setColour(juce::Colour(0xfffff6e5));
+                g.fillPath(titlePath);
+                g.setColour(chanColour.withAlpha(0.4f));
+                g.strokePath(titlePath, juce::PathStrokeType(0.8f));
+            }
 
             const auto ledStrip = headBadgeRect.toFloat().removeFromBottom(3.0f).reduced(10.0f, 0.0f);
             g.setColour(chanColour);
