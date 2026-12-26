@@ -60,33 +60,6 @@ juce::Image extractStripFrame(const juce::Image& strip, int frameIndex, int tota
 
     return strip;
 }
-
-void drawTiledOrStretched(juce::Graphics& g, const juce::Image& img,
-                          const juce::Rectangle<int>& dest, float opacity = 1.0f) {
-    if (!img.isValid() || dest.isEmpty())
-        return;
-
-    juce::Graphics::ScopedSaveState state(g);
-    g.setOpacity(opacity);
-
-    const int iw = img.getWidth();
-    const int ih = img.getHeight();
-    if (iw > 0 && ih > 0 && dest.getWidth() > iw * 1.35f && dest.getHeight() <= ih * 1.6f) {
-        const float scale = static_cast<float>(dest.getHeight()) / static_cast<float>(ih);
-        const int tileW = juce::jmax(1, juce::roundToInt(iw * scale));
-        int x = dest.getX();
-        while (x < dest.getRight()) {
-            const int w = juce::jmin(tileW, dest.getRight() - x);
-            const auto tile = img.getClippedImage(juce::Rectangle<int>(0, 0, juce::jmin(iw, juce::roundToInt(w / scale)), ih));
-            g.drawImage(tile, juce::Rectangle<int>(x, dest.getY(), w, dest.getHeight()).toFloat(),
-                        juce::RectanglePlacement::stretchToFit);
-            x += tileW;
-        }
-        return;
-    }
-
-    g.drawImage(img, dest.toFloat(), juce::RectanglePlacement::stretchToFit);
-}
 } // namespace Roots96Ui
 
 Roots96AudioProcessorEditor::SpriteLookAndFeel::SpriteLookAndFeel(juce::Image knob,
@@ -105,12 +78,7 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawRotarySlider(
     if (knobStrip.isValid()) {
         const int w = knobStrip.getWidth();
         const int h = knobStrip.getHeight();
-        int frames = 1;
-        if (h > w && w > 0)
-            frames = juce::jmax(1, h / w);
-        else if (w > h && h > 0)
-            frames = juce::jmax(1, w / h);
-
+        const int frames = (h > w && w > 0) ? juce::jmax(1, h / w) : 1;
         const int frameIdx = juce::jlimit(0, frames - 1,
                                           juce::roundToInt(juce::jlimit(0.0f, 1.0f, sliderPos) * (frames - 1)));
         const auto frame = Roots96Ui::extractStripFrame(knobStrip, frameIdx, frames);
@@ -134,7 +102,9 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawButtonBackground(
         const auto img = Roots96Ui::extractStripFrame(buttonStrip, frame, 3);
         if (img.isValid()) {
             g.drawImage(img, r, juce::RectanglePlacement::stretchToFit);
-            g.setColour(shouldDrawButtonAsDown ? accentColour.withAlpha(0.35f) : juce::Colour(0x38ffffff));
+            g.setColour(juce::Colour(0x99000000));
+            g.fillRoundedRectangle(r, 3.0f);
+            g.setColour(juce::Colour(0x48ffffff));
             g.drawRoundedRectangle(r.reduced(0.6f), 3.0f, 1.0f);
             return;
         }
@@ -143,7 +113,7 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawButtonBackground(
     const juce::Colour base = backgroundColour.isTransparent() ? juce::Colour(0xff1b1e26) : backgroundColour;
     g.setColour(shouldDrawButtonAsDown ? base.brighter(0.18f) : base);
     g.fillRoundedRectangle(r, 3.0f);
-    g.setColour(shouldDrawButtonAsHighlighted ? juce::Colour(0x88ffffff) : juce::Colour(0x38ffffff));
+    g.setColour(shouldDrawButtonAsHighlighted ? juce::Colour(0x78ffffff) : juce::Colour(0x30ffffff));
     g.drawRoundedRectangle(r.reduced(0.6f), 3.0f, 1.0f);
 }
 
@@ -156,7 +126,7 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawButtonText(
                                   ? juce::Colour(0xffffffff)
                                   : (shouldDrawButtonAsHighlighted ? juce::Colour(0xfffff6e5)
                                                                    : juce::Colour(0xffe6dfd0));
-    g.setColour(juce::Colour(0xd9000000));
+    g.setColour(juce::Colour(0xcc000000));
     g.drawFittedText(button.getButtonText(), r.translated(0, 1), juce::Justification::centred, 1);
     g.setColour(txtCol);
     g.drawFittedText(button.getButtonText(), r, juce::Justification::centred, 1);
@@ -913,32 +883,32 @@ bool Roots96AudioProcessorEditor::isRageChannel(int channelIndex, const juce::St
 juce::Colour Roots96AudioProcessorEditor::getChannelColour(int channelIndex,
                                                            const juce::String& channelName) const {
     return isRageChannel(channelIndex, channelName)
-               ? juce::Colour(0xffff3b30)
+               ? juce::Colour(0xffe05a47)
                : juce::Colour(0xffe0b84c);
 }
 
 void Roots96AudioProcessorEditor::loadSprites() {
-    backgroundSprite   = loadFirstValidImage({ "roots96_panel_bg_png", "roots96_panel_bg", "panel_bg_png" });
-    plateBgSprite      = loadFirstValidImage({ "roots96_plate_bg_png", "roots96_plate_bg", "plate_bg_png" });
-    plateDarkBgSprite  = loadFirstValidImage({ "roots96_plate_dark_bg_png", "roots96_plate_dark_bg", "plate_dark_bg_png" });
-    logoSprite         = loadFirstValidImage({ "logo_strip_png", "roots96_logo_strip_png", "logo_strip", "roots96_logo_png" });
-    logoBezelSprite    = loadFirstValidImage({ "roots96_logo_bezel_strip_png", "logo_bezel_strip_png", "roots96_logo_bezel" });
-    dividerStripSprite = loadFirstValidImage({ "roots96_divider_strip_png", "divider_strip_png" });
-    screwStripSprite   = loadFirstValidImage({ "roots96_screw_strip_png", "screw_strip_png" });
-    ledStripSprite     = loadFirstValidImage({ "roots96_led_strip_png", "led_strip_png" });
-    badgeStripSprite   = loadFirstValidImage({ "badge_strip_png", "roots96_badge_strip_png", "roots96_badge_png" });
-    atkFrameSprite     = loadFirstValidImage({ "roots96_atk_frame_png", "atk_frame_png" });
-    boostFrameSprite   = loadFirstValidImage({ "roots96_boost_frame_png", "boost_frame_png" });
-    meterFrameSprite   = loadFirstValidImage({ "roots96_meter_frame_strip_png", "meter_frame_strip_png" });
-    statusFrameSprite  = loadFirstValidImage({ "roots96_status_frame_png", "status_frame_png" });
-    glowStripSprite    = loadFirstValidImage({ "roots96_glow_strip_png", "glow_strip_png" });
+    backgroundSprite   = loadFirstValidImage({ "roots96_panel_bg_png", "roots96_panel_bg" });
+    plateBgSprite      = loadFirstValidImage({ "roots96_plate_bg_png", "roots96_plate_bg" });
+    plateDarkBgSprite  = loadFirstValidImage({ "roots96_plate_dark_bg_png", "roots96_plate_dark_bg" });
+    logoSprite         = loadFirstValidImage({ "logo_strip_png", "roots96_logo_strip_png" });
+    logoBezelSprite    = loadFirstValidImage({ "roots96_logo_bezel_strip_png" });
+    dividerStripSprite = loadFirstValidImage({ "roots96_divider_strip_png" });
+    screwStripSprite   = loadFirstValidImage({ "roots96_screw_strip_png" });
+    ledStripSprite     = loadFirstValidImage({ "roots96_led_strip_png" });
+    badgeStripSprite   = loadFirstValidImage({ "badge_strip_png", "roots96_badge_strip_png" });
+    atkFrameSprite     = loadFirstValidImage({ "roots96_atk_frame_png" });
+    boostFrameSprite   = loadFirstValidImage({ "roots96_boost_frame_png" });
+    meterFrameSprite   = loadFirstValidImage({ "roots96_meter_frame_strip_png" });
+    statusFrameSprite  = loadFirstValidImage({ "roots96_status_frame_png" });
+    glowStripSprite    = loadFirstValidImage({ "roots96_glow_strip_png" });
 
     knobSprite   = loadFirstValidImage({ "roots96_knob_strip_png", "knob_strip_png" });
     toggleSprite = loadFirstValidImage({ "roots96_btn_md_strip_png", "btn_md_strip_png" });
 
     if (knobSprite.isValid() || toggleSprite.isValid()) {
         spriteLookAndFeel = std::make_unique<SpriteLookAndFeel>(knobSprite, toggleSprite);
-        spriteLookAndFeel->setAccentColour(getChannelColour(0, "JUNGLE"));
+        spriteLookAndFeel->setAccentColour(juce::Colour(0xffd8ccb6));
 
         if (knobSprite.isValid()) {
             for (auto& k : knobs)
@@ -1395,7 +1365,7 @@ void Roots96AudioProcessorEditor::drawToggleSwitch(juce::Graphics& g,
                                                    juce::Colour ledColour) const {
     g.setColour(juce::Colour(0xff121317));
     g.fillRoundedRectangle(bounds, 2.0f);
-    g.setColour(isOn ? ledColour.withAlpha(0.75f) : juce::Colour(0x28ffffff));
+    g.setColour(isOn ? juce::Colour(0x55ffffff) : juce::Colour(0x24ffffff));
     g.drawRoundedRectangle(bounds.reduced(0.6f), 2.0f, 1.0f);
 
     const float swW = 18.0f;
@@ -1418,16 +1388,11 @@ void Roots96AudioProcessorEditor::drawToggleSwitch(juce::Graphics& g,
     const juce::Rectangle<float> led(swRect.getRight() + 6.0f,
                                      bounds.getCentreY() - 3.5f,
                                      7.0f, 7.0f);
-    if (ledStripSprite.isValid()) {
-        const auto ledImg = Roots96Ui::extractStripFrame(ledStripSprite, isOn ? 1 : 0, 2);
-        g.drawImage(ledImg, led.expanded(2.0f), juce::RectanglePlacement::centred);
-    } else {
-        g.setColour(isOn ? ledColour : juce::Colour(0xff34373f));
-        g.fillEllipse(led);
-        if (isOn) {
-            g.setColour(ledColour.withAlpha(0.35f));
-            g.fillEllipse(led.expanded(3.0f));
-        }
+    g.setColour(isOn ? ledColour : juce::Colour(0xff34373f));
+    g.fillEllipse(led);
+    if (isOn) {
+        g.setColour(ledColour.withAlpha(0.35f));
+        g.fillEllipse(led.expanded(3.0f));
     }
 
     const float textX = led.getRight() + 7.0f;
@@ -1461,10 +1426,10 @@ void Roots96AudioProcessorEditor::drawVentSlots(juce::Graphics& g,
 
     int x = area.getX() + 10;
     while (x + slotW <= area.getRight() - 10) {
-        g.setColour(juce::Colour(0xc807080a));
+        g.setColour(juce::Colour(0xd007080a));
         g.fillRoundedRectangle(static_cast<float>(x), static_cast<float>(y),
                                static_cast<float>(slotW), static_cast<float>(h), 1.0f);
-        g.setColour(tint.withAlpha(0.18f));
+        g.setColour(tint.withAlpha(0.14f));
         g.drawVerticalLine(x + slotW, static_cast<float>(y + 2), static_cast<float>(y + h - 2));
         x += slotW + gap;
     }
@@ -1582,8 +1547,8 @@ void Roots96AudioProcessorEditor::paintIrDrawer(juce::Graphics& g, juce::Colour 
     g.setColour(juce::Colour(0xff0d0e12));
     g.fillRect(panel);
 
-    g.setColour(accent.withAlpha(0.90f));
-    g.drawLine(panel.getX(), panel.getY(), panel.getX(), panel.getBottom(), 1.8f);
+    g.setColour(accent.withAlpha(0.75f));
+    g.drawLine(panel.getX(), panel.getY(), panel.getX(), panel.getBottom(), 1.5f);
 
     g.setColour(juce::Colour(0xfff5ebd6));
     g.setFont(Roots96Ui::makePanelFont(12.5f, true));
@@ -1615,7 +1580,7 @@ void Roots96AudioProcessorEditor::paintIrDrawer(juce::Graphics& g, juce::Colour 
     auto drawBtn = [&](const juce::Rectangle<int>& r, const juce::String& txt, bool highlight) {
         g.setColour(highlight ? juce::Colour(0xff23262e) : juce::Colour(0xff16181e));
         g.fillRoundedRectangle(r.toFloat(), 3.0f);
-        g.setColour(highlight ? accent.withAlpha(0.8f) : juce::Colour(0x28ffffff));
+        g.setColour(highlight ? juce::Colour(0x66ffffff) : juce::Colour(0x28ffffff));
         g.drawRoundedRectangle(r.toFloat(), 3.0f, 1.0f);
         g.setColour(highlight ? juce::Colour(0xfffff6e5) : juce::Colour(0xffd6cec0));
         g.setFont(Roots96Ui::makePanelFont(9.5f, true));
@@ -1649,8 +1614,8 @@ void Roots96AudioProcessorEditor::paintChaosDrawer(juce::Graphics& g, juce::Colo
     g.setColour(juce::Colour(0xff0d0e12));
     g.fillRect(panel);
 
-    g.setColour(accent.withAlpha(0.90f));
-    g.drawLine(panel.getRight(), panel.getY(), panel.getRight(), panel.getBottom(), 1.8f);
+    g.setColour(accent.withAlpha(0.75f));
+    g.drawLine(panel.getRight(), panel.getY(), panel.getRight(), panel.getBottom(), 1.5f);
 
     g.setColour(juce::Colour(0xfff5ebd6));
     g.setFont(Roots96Ui::makePanelFont(12.5f, true));
@@ -1664,9 +1629,9 @@ void Roots96AudioProcessorEditor::paintChaosDrawer(juce::Graphics& g, juce::Colo
     g.drawText("X", chaosCloseRect, juce::Justification::centred);
 
     auto drawTab = [&](const juce::Rectangle<int>& r, const juce::String& txt, bool active) {
-        g.setColour(active ? accent.withAlpha(0.26f) : juce::Colour(0xff14161b));
+        g.setColour(active ? juce::Colour(0xff23262e) : juce::Colour(0xff14161b));
         g.fillRoundedRectangle(r.toFloat(), 3.0f);
-        g.setColour(active ? accent : juce::Colour(0x28ffffff));
+        g.setColour(active ? juce::Colour(0x66ffffff) : juce::Colour(0x28ffffff));
         g.drawRoundedRectangle(r.toFloat(), 3.0f, 1.0f);
         g.setColour(active ? juce::Colour(0xfffff6e5) : juce::Colour(0xffb8b0a2));
         g.setFont(Roots96Ui::makePanelFont(9.5f, true));
@@ -1682,7 +1647,7 @@ void Roots96AudioProcessorEditor::paintChaosDrawer(juce::Graphics& g, juce::Colo
         const auto& pr = presets[static_cast<size_t>(safeIdx)];
         g.setColour(juce::Colour(0xff15171c));
         g.fillRoundedRectangle(chaosPresetRect.toFloat(), 3.0f);
-        g.setColour(accent.withAlpha(0.7f));
+        g.setColour(juce::Colour(0x44ffffff));
         g.drawRoundedRectangle(chaosPresetRect.toFloat(), 3.0f, 1.0f);
         g.setColour(juce::Colour(0xfffff6e5));
         g.setFont(Roots96Ui::makePanelFont(9.5f, true));
@@ -1693,9 +1658,9 @@ void Roots96AudioProcessorEditor::paintChaosDrawer(juce::Graphics& g, juce::Colo
 
         g.setColour(juce::Colour(0xff15171c));
         g.fillRoundedRectangle(chaosModeRect.toFloat(), 3.0f);
-        g.setColour(chaosMomentaryMode ? accent : juce::Colour(0x28ffffff));
+        g.setColour(chaosMomentaryMode ? juce::Colour(0x66ffffff) : juce::Colour(0x28ffffff));
         g.drawRoundedRectangle(chaosModeRect.toFloat(), 3.0f, 1.0f);
-        g.setColour(chaosMomentaryMode ? accent : juce::Colour(0xffe6dfd0));
+        g.setColour(chaosMomentaryMode ? juce::Colour(0xfffff6e5) : juce::Colour(0xffe6dfd0));
         g.setFont(Roots96Ui::makePanelFont(9.5f, true));
         g.drawText(chaosMomentaryMode ? "MODE: MOMENTARY" : "MODE: LATCH", chaosModeRect, juce::Justification::centred);
 
@@ -1791,8 +1756,11 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     const bool powerOn = (!toggles.empty() && toggles[0].button)
                              ? toggles[0].button->getToggleState()
                              : true;
-    const juce::Colour chanColour = powerOn ? getChannelColour(channelIndex, channelName)
-                                            : juce::Colour(0xff6b707a);
+    const juce::Colour neutralAccent = powerOn ? juce::Colour(0xffd8ccb6)
+                                               : juce::Colour(0xff6b707a);
+    const juce::Colour ledAccent = powerOn
+                                       ? (rageMode ? juce::Colour(0xffe05a47) : juce::Colour(0xffe0b84c))
+                                       : juce::Colour(0xff6b707a);
 
     const juce::String boostCharText = [&]() -> juce::String {
         for (const auto& c : choices) {
@@ -1802,138 +1770,119 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         return {};
     }();
     const juce::Colour boostLedColour = powerOn
-                                          ? getBoostCharColour(boostCharText, chanColour)
+                                          ? getBoostCharColour(boostCharText, ledAccent)
                                           : juce::Colour(0xff6b707a);
 
     const bool irActive = irDrawerProgress > 0.02f;
     const bool chaosActive = chaosDrawerProgress > 0.02f;
 
-    auto drawScrews = [&](const juce::Rectangle<int>& r) {
-        if (!screwStripSprite.isValid() || r.getWidth() < 40 || r.getHeight() < 40)
+    auto drawDarkWoodPlate = [&](const juce::Rectangle<int>& rect, float woodOpacity, float veilAlpha) {
+        if (rect.isEmpty())
             return;
-        const int s = 12;
-        const juce::Rectangle<int> corners[4] {
-            { r.getX() + 6, r.getY() + 6, s, s },
-            { r.getRight() - s - 6, r.getY() + 6, s, s },
-            { r.getX() + 6, r.getBottom() - s - 6, s, s },
-            { r.getRight() - s - 6, r.getBottom() - s - 6, s, s }
-        };
-        for (int i = 0; i < 4; ++i) {
-            const auto frame = Roots96Ui::extractStripFrame(screwStripSprite, i, 4);
-            if (frame.isValid())
-                g.drawImage(frame, corners[i].toFloat(), juce::RectanglePlacement::centred);
+        if (plateBgSprite.isValid()) {
+            juce::Graphics::ScopedSaveState s(g);
+            g.setOpacity(woodOpacity);
+            g.drawImage(plateBgSprite, rect.toFloat(), juce::RectanglePlacement::stretchToFit);
         }
+        if (plateDarkBgSprite.isValid()) {
+            juce::Graphics::ScopedSaveState s(g);
+            g.setOpacity(0.55f);
+            g.drawImage(plateDarkBgSprite, rect.toFloat(), juce::RectanglePlacement::stretchToFit);
+        }
+        g.setColour(juce::Colour::fromFloatRGBA(0.03f, 0.035f, 0.045f, veilAlpha));
+        g.fillRect(rect);
     };
 
     if (!headBannerRect.isEmpty()) {
-        Roots96Ui::drawTiledOrStretched(g, plateBgSprite, headBannerRect, 0.98f);
-        if (rageMode) {
-            Roots96Ui::drawTiledOrStretched(g, plateDarkBgSprite, headBannerRect, 0.65f);
-            g.setColour(juce::Colour(0x58090a0d));
-            g.fillRect(headBannerRect);
-        }
-        g.setColour(juce::Colour(0xaa000000));
-        g.drawRect(headBannerRect.toFloat(), 1.5f);
+        drawDarkWoodPlate(headBannerRect, 0.55f, rageMode ? 0.55f : 0.35f);
+        g.setColour(juce::Colour(0xcc000000));
+        g.drawRect(headBannerRect.toFloat(), 1.2f);
 
         const auto chassis = headBannerRect.reduced(34, 34);
-        if (plateDarkBgSprite.isValid()) {
-            Roots96Ui::drawTiledOrStretched(g, plateDarkBgSprite, chassis, 0.92f);
-        } else {
-            g.setColour(juce::Colour(0xf00c0d10));
-            g.fillRoundedRectangle(chassis.toFloat(), 4.0f);
-        }
-        g.setColour(juce::Colour(0x28ffffff));
+        g.setColour(juce::Colour(0xf20b0c0f));
+        g.fillRoundedRectangle(chassis.toFloat(), 4.0f);
+        g.setColour(juce::Colour(0x22ffffff));
         g.drawRoundedRectangle(chassis.toFloat(), 4.0f, 1.0f);
-        drawScrews(chassis);
 
         if (!headBadgeRect.isEmpty()) {
+            const auto leftVent = juce::Rectangle<int>(chassis.getX() + 14, chassis.getY() + 10,
+                                                     juce::jmax(0, headBadgeRect.getX() - chassis.getX() - 28),
+                                                     chassis.getHeight() - 20);
+            const int rightStart = !presetPanelRect.isEmpty() ? presetPanelRect.getX() : chassis.getRight();
+            const auto rightVent = juce::Rectangle<int>(headBadgeRect.getRight() + 14, chassis.getY() + 10,
+                                                      juce::jmax(0, rightStart - headBadgeRect.getRight() - 28),
+                                                      chassis.getHeight() - 20);
+            drawVentSlots(g, leftVent, juce::Colour(0xffffffff));
+            drawVentSlots(g, rightVent, juce::Colour(0xffffffff));
+
             const auto badgeFloat = headBadgeRect.toFloat();
-            if (logoBezelSprite.isValid()) {
-                const auto bezelFrame = Roots96Ui::extractStripFrame(logoBezelSprite, rageMode ? 1 : 0, 2);
-                g.drawImage(bezelFrame.isValid() ? bezelFrame : logoBezelSprite,
-                            badgeFloat, juce::RectanglePlacement::stretchToFit);
-            } else {
-                juce::ColourGradient plateGrad(juce::Colour(0xff181a1f), badgeFloat.getX(), badgeFloat.getY(),
-                                               juce::Colour(0xff090a0d), badgeFloat.getX(), badgeFloat.getBottom(), false);
-                g.setGradientFill(plateGrad);
-                g.fillRoundedRectangle(badgeFloat, 5.0f);
-            }
+            juce::ColourGradient plateGrad(juce::Colour(0xff15171c), badgeFloat.getX(), badgeFloat.getY(),
+                                           juce::Colour(0xff08090c), badgeFloat.getX(), badgeFloat.getBottom(), false);
+            g.setGradientFill(plateGrad);
+            g.fillRoundedRectangle(badgeFloat, 4.0f);
 
-            const auto innerBadge = headBadgeRect.reduced(16, 12);
-            juce::Image logoFrame;
-            if (logoSprite.isValid()) {
-                logoFrame = Roots96Ui::extractStripFrame(logoSprite, rageMode ? 1 : 0, 2);
-                if (!logoFrame.isValid())
-                    logoFrame = logoSprite;
-            } else if (badgeStripSprite.isValid()) {
-                logoFrame = Roots96Ui::extractStripFrame(badgeStripSprite, rageMode ? 1 : 0, 2);
-                if (!logoFrame.isValid())
-                    logoFrame = badgeStripSprite;
-            }
+            g.setColour(juce::Colour(0x48d8ccb6));
+            g.drawRoundedRectangle(badgeFloat.reduced(0.8f), 4.0f, 1.0f);
 
-            if (logoFrame.isValid()) {
-                g.drawImage(logoFrame, innerBadge.toFloat(), juce::RectanglePlacement::centred);
-            } else {
-                juce::GlyphArrangement glyphs;
-                const auto badgeFont = Roots96Ui::makeBadgeFont(38.0f);
-                glyphs.addJustifiedText(badgeFont, "ROOTS-96",
-                                        badgeFloat.getX() + 16.0f,
-                                        badgeFloat.getY() + badgeFont.getAscent() + 20.0f,
-                                        badgeFloat.getWidth() - 32.0f,
-                                        juce::Justification::centred);
-                juce::Path titlePath;
-                glyphs.createPath(titlePath);
-                g.setColour(juce::Colour(0xfffff7e8));
-                g.fillPath(titlePath);
-            }
+            const auto innerFrame = badgeFloat.reduced(16.0f, 12.0f);
+            g.setColour(juce::Colour(0x24ffffff));
+            g.drawRoundedRectangle(innerFrame, 3.0f, 0.8f);
 
-            g.setColour(chanColour.withAlpha(0.85f));
-            g.drawRoundedRectangle(badgeFloat.reduced(0.6f), 5.0f, 1.2f);
+            g.setColour(juce::Colour(0xffcbbd9f));
+            g.setFont(Roots96Ui::makePanelFont(10.0f, true));
+            g.drawText("CUSTOM SHOP",
+                       innerFrame.getX(), innerFrame.getY() + 8.0f,
+                       innerFrame.getWidth(), 16.0f,
+                       juce::Justification::centred);
+
+            juce::GlyphArrangement glyphs;
+            const auto badgeFont = Roots96Ui::makeBadgeFont(38.0f);
+            glyphs.addJustifiedText(badgeFont, "ROOTS-96",
+                                    innerFrame.getX() + 8.0f,
+                                    innerFrame.getCentreY() + badgeFont.getAscent() * 0.42f,
+                                    innerFrame.getWidth() - 16.0f,
+                                    juce::Justification::centred);
+            juce::Path titlePath;
+            glyphs.createPath(titlePath);
+            g.setColour(juce::Colour(0xfffff7e8));
+            g.fillPath(titlePath);
         }
 
         if (!presetPanelRect.isEmpty()
             && (!irActive || !presetPanelRect.intersects(irDrawerRect))
             && (!chaosActive || !presetPanelRect.intersects(chaosDrawerRect))) {
             const auto pf = presetPanelRect.toFloat();
-            if (plateDarkBgSprite.isValid())
-                Roots96Ui::drawTiledOrStretched(g, plateDarkBgSprite, presetPanelRect, 0.94f);
-            else {
-                g.setColour(juce::Colour(0xf0101216));
-                g.fillRoundedRectangle(pf, 4.0f);
-            }
-            g.setColour(juce::Colour(0x30ffffff));
+            g.setColour(juce::Colour(0xf40e1014));
+            g.fillRoundedRectangle(pf, 4.0f);
+            g.setColour(juce::Colour(0x28ffffff));
             g.drawRoundedRectangle(pf.reduced(0.6f), 4.0f, 1.0f);
-            g.setColour(juce::Colour(0xffe6dfd0));
-            g.setFont(Roots96Ui::makePanelFont(9.0f, true));
-            g.drawText("PRESETS", presetPanelRect.getX() + 8, presetPanelRect.getY() + 4,
+            g.setColour(juce::Colour(0xffcbbd9f));
+            g.setFont(Roots96Ui::makePanelFont(8.5f, true));
+            g.drawText("PRESET", presetPanelRect.getX() + 8, presetPanelRect.getY() + 4,
                        120, 12, juce::Justification::centredLeft);
         }
     }
 
     if (!stripBarRect.isEmpty()) {
-        if (plateDarkBgSprite.isValid())
-            Roots96Ui::drawTiledOrStretched(g, plateDarkBgSprite, stripBarRect, 0.96f);
-        else {
-            g.setColour(juce::Colour(0xf60b0c0f));
-            g.fillRect(stripBarRect);
-        }
-        g.setColour(juce::Colour(0x28ffffff));
+        g.setColour(juce::Colour(0xf80b0c0f));
+        g.fillRect(stripBarRect);
+        g.setColour(juce::Colour(0x24ffffff));
         g.drawRect(stripBarRect.toFloat(), 1.0f);
 
         if (!chaosButtonRect.isEmpty()) {
             const bool chaosOn = getChoiceIndex("chaos_en", 0) > 0;
             const bool active = chaosDrawerOpen || chaosOn;
-            g.setColour(active ? juce::Colour(0xff23262e) : juce::Colour(0xff141519));
+            g.setColour(active ? juce::Colour(0xff1e2128) : juce::Colour(0xff131519));
             g.fillRoundedRectangle(chaosButtonRect.toFloat(), 2.0f);
-            g.setColour(active ? chanColour.withAlpha(0.85f) : juce::Colour(0x28ffffff));
+            g.setColour(active ? juce::Colour(0x66ffffff) : juce::Colour(0x24ffffff));
             g.drawRoundedRectangle(chaosButtonRect.toFloat().reduced(0.6f), 2.0f, 1.0f);
-            g.setColour(active ? chanColour : juce::Colour(0xfff5ebd6));
-            g.setFont(Roots96Ui::makePanelFont(9.5f, true));
-            g.drawText(chaosOn ? "CHAOS: ON" : "CHAOS", chaosButtonRect, juce::Justification::centred);
+            g.setColour(active ? juce::Colour(0xfffff6e5) : juce::Colour(0xffd6cec0));
+            g.setFont(Roots96Ui::makePanelFont(9.0f, true));
+            g.drawText(chaosOn ? "ROOTS-96" : "CHAOS", chaosButtonRect, juce::Justification::centred);
         }
 
         if (!toggles.empty())
-            drawToggleSwitch(g, toggles[0].bounds.toFloat(), "PWR", powerOn, chanColour);
+            drawToggleSwitch(g, toggles[0].bounds.toFloat(), "PWR", powerOn, ledAccent);
 
         for (const auto& c : choices) {
             if (c.combo == nullptr)
@@ -1944,19 +1893,16 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
 
             if (isToggle) {
                 const bool active = idx > 0;
-                const juce::Colour led = (c.paramId == "boost_en") ? boostLedColour : chanColour;
+                const juce::Colour led = (c.paramId == "boost_en") ? boostLedColour : ledAccent;
                 drawToggleSwitch(g, r, c.label, active, led);
             } else {
-                const juce::Colour plateColour = (c.paramId == "boost_char")
-                                                     ? getBoostCharColour(c.combo->getText(), chanColour)
-                                                     : chanColour;
                 const bool active = (c.paramId == "channel") ? rageMode : (idx > 0);
-                g.setColour(active ? juce::Colour(0xff1e2026) : juce::Colour(0xff141519));
+                g.setColour(active ? juce::Colour(0xff1a1c22) : juce::Colour(0xff131519));
                 g.fillRoundedRectangle(r, 2.0f);
-                g.setColour(active ? plateColour.withAlpha(0.75f) : juce::Colour(0x28ffffff));
+                g.setColour(active ? juce::Colour(0x55ffffff) : juce::Colour(0x24ffffff));
                 g.drawRoundedRectangle(r.reduced(0.6f), 2.0f, 1.0f);
-                g.setColour(active ? plateColour : juce::Colour(0xffd6cec0));
-                g.setFont(Roots96Ui::makePanelFont(9.5f, true));
+                g.setColour(active ? juce::Colour(0xfffff6e5) : juce::Colour(0xffd6cec0));
+                g.setFont(Roots96Ui::makePanelFont(9.0f, true));
                 g.drawFittedText(c.label + ": " + c.combo->getText().toUpperCase(),
                                  r.reduced(4.0f, 1.0f).toNearestInt(), juce::Justification::centred, 1);
             }
@@ -1965,69 +1911,36 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         if (!irButtonRect.isEmpty()) {
             const bool irOn = getChoiceIndex("ir_en", 0) > 0;
             const bool active = irDrawerOpen || irOn;
-            g.setColour(active ? juce::Colour(0xff23262e) : juce::Colour(0xff141519));
+            g.setColour(active ? juce::Colour(0xff1e2128) : juce::Colour(0xff131519));
             g.fillRoundedRectangle(irButtonRect.toFloat(), 2.0f);
-            g.setColour(active ? chanColour.withAlpha(0.85f) : juce::Colour(0x28ffffff));
+            g.setColour(active ? juce::Colour(0x66ffffff) : juce::Colour(0x24ffffff));
             g.drawRoundedRectangle(irButtonRect.toFloat().reduced(0.6f), 2.0f, 1.0f);
-            g.setColour(active ? chanColour : juce::Colour(0xfff5ebd6));
-            g.setFont(Roots96Ui::makePanelFont(9.5f, true));
+            g.setColour(active ? juce::Colour(0xfffff6e5) : juce::Colour(0xffd6cec0));
+            g.setFont(Roots96Ui::makePanelFont(9.0f, true));
             g.drawText(irOn ? "IR: ON" : "IR", irButtonRect, juce::Justification::centred);
         }
     }
 
-    auto drawSection = [&](const juce::Rectangle<int>& rect, const juce::String& title, bool darkPlate) {
+    auto drawSection = [&](const juce::Rectangle<int>& rect, const juce::String& title, float veilAlpha) {
         if (rect.isEmpty())
             return;
-        const auto& plate = darkPlate ? plateDarkBgSprite : plateBgSprite;
-        if (plate.isValid()) {
-            Roots96Ui::drawTiledOrStretched(g, plate, rect, 0.92f);
-            g.setColour(juce::Colour(0x7807080a));
-            g.fillRect(rect);
-        } else {
-            g.setColour(juce::Colour(0xff07080a));
-            g.fillRect(rect);
-        }
-
-        if (dividerStripSprite.isValid()) {
-            const auto divRect = juce::Rectangle<int>(rect.getX(), rect.getY(), rect.getWidth(), 4);
-            Roots96Ui::drawTiledOrStretched(g, dividerStripSprite, divRect, 0.9f);
-        }
-
-        g.setColour(juce::Colour(0x24ffffff));
+        drawDarkWoodPlate(rect, 0.72f, veilAlpha);
+        g.setColour(juce::Colour(0x22ffffff));
         g.drawRect(rect.toFloat(), 1.0f);
-        drawScrews(rect);
-
-        g.setColour(juce::Colour(0xffe6dfd0));
-        g.setFont(Roots96Ui::makePanelFont(10.5f, true));
-        g.drawText(title, rect.getX() + 24, rect.getY() + 7, rect.getWidth() - 48, 16,
+        g.setColour(juce::Colour(0xffcbbd9f));
+        g.setFont(Roots96Ui::makePanelFont(10.0f, true));
+        g.drawText(title, rect.getX() + 14, rect.getY() + 7, rect.getWidth() - 28, 16,
                    juce::Justification::centredLeft);
     };
 
-    drawSection(preampSectionRect, "01 // PREAMP & VOICING", true);
-    drawSection(dynamicsSectionRect, "02 // DYNAMICS, AUTO-WAH & DYNAMIC PITCH", false);
+    drawSection(preampSectionRect, "01 // PREAMP & VOICING", 0.52f);
+    drawSection(dynamicsSectionRect, "02 // DYNAMICS, AUTO-WAH & DYNAMIC PITCH", 0.58f);
 
-    if (glowStripSprite.isValid() && powerOn) {
-        const auto glowFrame = Roots96Ui::extractStripFrame(glowStripSprite, rageMode ? 1 : 0, 2);
-        if (glowFrame.isValid()) {
-            juce::Graphics::ScopedSaveState s(g);
-            g.setOpacity(0.22f);
-            g.drawImage(glowFrame, preampSectionRect.toFloat(), juce::RectanglePlacement::stretchToFit);
-        }
-    }
-
-    g.setFont(Roots96Ui::makePanelFont(9.5f, true));
+    g.setFont(Roots96Ui::makePanelFont(9.0f, true));
     for (const auto& k : knobs) {
         if ((irActive && k.bounds.intersects(irDrawerRect))
             || (chaosActive && k.bounds.intersects(chaosDrawerRect)))
             continue;
-        if (meterFrameSprite.isValid()) {
-            const auto frame = Roots96Ui::extractStripFrame(meterFrameSprite, powerOn ? 1 : 0, 2);
-            if (frame.isValid()) {
-                juce::Graphics::ScopedSaveState s(g);
-                g.setOpacity(0.42f);
-                g.drawImage(frame, k.bounds.expanded(2, 2).toFloat(), juce::RectanglePlacement::stretchToFit);
-            }
-        }
         const auto lbl = k.bounds.withY(k.bounds.getY() - 18).withHeight(14);
         g.setColour(juce::Colour(0xffe6dfd0));
         g.drawFittedText(k.label, lbl, juce::Justification::centred, 1);
@@ -2038,8 +1951,8 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         g.fillRect(getLocalBounds());
     }
 
-    paintChaosDrawer(g, chanColour);
-    paintIrDrawer(g, chanColour);
+    paintChaosDrawer(g, neutralAccent);
+    paintIrDrawer(g, neutralAccent);
 }
 
 void Roots96AudioProcessorEditor::resized() {
