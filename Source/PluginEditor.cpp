@@ -47,9 +47,23 @@ Roots96AudioProcessorEditor::~Roots96AudioProcessorEditor() {
 }
 
 void Roots96AudioProcessorEditor::loadSprites() {
-    backgroundSprite = loadImageFromBinary("background_png");
-    knobSprite = loadImageFromBinary("knob_png");
-    toggleSprite = loadImageFromBinary("toggle_png");
+    backgroundSprite = loadImageFromBinary("roots96_panel_bg_png");
+    plateBgSprite = loadImageFromBinary("roots96_plate_bg_png");
+    plateDarkBgSprite = loadImageFromBinary("roots96_plate_dark_bg_png");
+    logoSprite = loadImageFromBinary("roots96_logo_strip_png");
+    logoBezelSprite = loadImageFromBinary("roots96_logo_bezel_strip_png");
+    dividerStripSprite = loadImageFromBinary("roots96_divider_strip_png");
+    screwStripSprite = loadImageFromBinary("roots96_screw_strip_png");
+    ledStripSprite = loadImageFromBinary("roots96_led_strip_png");
+    badgeStripSprite = loadImageFromBinary("roots96_badge_strip_png");
+    atkFrameSprite = loadImageFromBinary("roots96_atk_frame_png");
+    boostFrameSprite = loadImageFromBinary("roots96_boost_frame_png");
+    meterFrameSprite = loadImageFromBinary("roots96_meter_frame_strip_png");
+    statusFrameSprite = loadImageFromBinary("roots96_status_frame_png");
+    glowStripSprite = loadImageFromBinary("roots96_glow_strip_png");
+
+    knobSprite = loadImageFromBinary("roots96_knob_strip_png");
+    toggleSprite = loadImageFromBinary("roots96_btn_md_strip_png");
 
     if (knobSprite.isValid() || toggleSprite.isValid()) {
         spriteLookAndFeel = std::make_unique<SpriteLookAndFeel>(knobSprite, toggleSprite);
@@ -189,23 +203,115 @@ void Roots96AudioProcessorEditor::drawSpriteFallbackBackground(juce::Graphics& g
     g.setFont(juce::FontOptions(24.0f, juce::Font::bold));
     g.drawText("ROOTS-96 V6.7", 26, 18, 320, 34, juce::Justification::centredLeft);
 
+    juce::String status = "NO BINARY ASSETS";
+#if ROOTS96_HAS_BINARY_ASSETS
+    status = juce::String("BG:") + (backgroundSprite.isValid() ? "OK" : "FAIL")
+           + " KNOB:" + (knobSprite.isValid() ? "OK" : "FAIL")
+           + " TOG:" + (toggleSprite.isValid() ? "OK" : "FAIL");
+#endif
     g.setColour(juce::Colour(0xff9aa1b0));
     g.setFont(juce::FontOptions(13.0f));
-    g.drawText("APVTS LIVE + PNG SPRITE SLOT", 28, 48, 320, 20, juce::Justification::centredLeft);
+    g.drawText(status, 28, 48, 460, 20, juce::Justification::centredLeft);
 }
 
 void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
+    const auto bounds = getLocalBounds().toFloat();
+
     if (backgroundSprite.isValid()) {
-        g.drawImage(backgroundSprite, getLocalBounds().toFloat(),
-                    juce::RectanglePlacement::stretchToFit);
+        g.drawImage(backgroundSprite, bounds, juce::RectanglePlacement::stretchToFit);
     } else {
         drawSpriteFallbackBackground(g);
+    }
+
+    const auto controlsArea = getLocalBounds().reduced(18);
+    const auto topHeader = controlsArea.withHeight(68);
+    const auto selectorsRow = juce::Rectangle<int>(controlsArea.getX(), topHeader.getBottom() + 4,
+                                                    controlsArea.getWidth(), 68);
+    const auto knobsArea = juce::Rectangle<int>(controlsArea.getX(), selectorsRow.getBottom() + 14,
+                                                controlsArea.getWidth(),
+                                                juce::jmax(120, controlsArea.getBottom() - (selectorsRow.getBottom() + 14)));
+
+    if (plateDarkBgSprite.isValid())
+        g.drawImage(plateDarkBgSprite, selectorsRow.toFloat(), juce::RectanglePlacement::stretchToFit);
+    if (plateBgSprite.isValid())
+        g.drawImage(plateBgSprite, knobsArea.toFloat(), juce::RectanglePlacement::stretchToFit);
+
+    const juce::Rectangle<int> logoRect(topHeader.getX() + 6, topHeader.getY() + 6, 290, 54);
+    if (logoBezelSprite.isValid()) {
+        g.drawImage(Roots96Ui::extractStripFrame(logoBezelSprite, 0), logoRect.toFloat(),
+                    juce::RectanglePlacement::stretchToFit);
+    }
+    if (logoSprite.isValid()) {
+        g.drawImage(Roots96Ui::extractStripFrame(logoSprite, 0), logoRect.reduced(6).toFloat(),
+                    juce::RectanglePlacement::centred);
+    }
+
+    if (statusFrameSprite.isValid()) {
+        const juce::Rectangle<int> statusRect(getWidth() - 250, topHeader.getY() + 10, 224, 44);
+        g.drawImage(statusFrameSprite, statusRect.toFloat(), juce::RectanglePlacement::stretchToFit);
+    }
+
+    if (dividerStripSprite.isValid()) {
+        const juce::Rectangle<int> divRect(controlsArea.getX() + 8, selectorsRow.getBottom() + 3,
+                                           controlsArea.getWidth() - 16, 8);
+        g.drawImage(Roots96Ui::extractStripFrame(dividerStripSprite, 0), divRect.toFloat(),
+                    juce::RectanglePlacement::stretchToFit);
+    }
+
+    if (boostFrameSprite.isValid() && knobs.size() >= 22) {
+        const auto boostBox = knobs[19].bounds.getUnion(knobs[21].bounds).expanded(10, 24);
+        g.drawImage(boostFrameSprite, boostBox.toFloat(), juce::RectanglePlacement::stretchToFit);
+    }
+    if (atkFrameSprite.isValid() && choices.size() >= 4) {
+        const auto atkBox = choices[3].bounds.expanded(8, 22);
+        g.drawImage(atkFrameSprite, atkBox.toFloat(), juce::RectanglePlacement::stretchToFit);
+    }
+    if (meterFrameSprite.isValid()) {
+        const auto meterBox = juce::Rectangle<int>(getWidth() - 150, topHeader.getY() + 14, 110, 36);
+        g.drawImage(Roots96Ui::extractStripFrame(meterFrameSprite, 0), meterBox.toFloat(),
+                    juce::RectanglePlacement::stretchToFit);
+    }
+
+    if (screwStripSprite.isValid()) {
+        const int s = 14;
+        const juce::Point<int> corners[4] {
+            { 8, 8 },
+            { getWidth() - s - 8, 8 },
+            { 8, getHeight() - s - 8 },
+            { getWidth() - s - 8, getHeight() - s - 8 }
+        };
+        for (int i = 0; i < 4; ++i) {
+            const auto frame = Roots96Ui::extractStripFrame(screwStripSprite, i);
+            g.drawImage(frame, juce::Rectangle<float>(static_cast<float>(corners[i].x),
+                                                      static_cast<float>(corners[i].y),
+                                                      static_cast<float>(s),
+                                                      static_cast<float>(s)),
+                        juce::RectanglePlacement::centred);
+        }
+    }
+
+    if (ledStripSprite.isValid() && !toggles.empty() && toggles[0].button != nullptr) {
+        const bool powerOn = toggles[0].button->getToggleState();
+        const auto tBounds = toggles[0].bounds;
+        const juce::Rectangle<float> ledRect(static_cast<float>(tBounds.getX() - 18),
+                                             static_cast<float>(tBounds.getCentreY() - 6),
+                                             12.0f, 12.0f);
+        if (powerOn && glowStripSprite.isValid()) {
+            g.drawImage(Roots96Ui::extractStripFrame(glowStripSprite, 0), ledRect.expanded(8.0f),
+                        juce::RectanglePlacement::centred);
+        }
+        g.drawImage(Roots96Ui::extractStripFrame(ledStripSprite, powerOn ? 1 : 0), ledRect,
+                    juce::RectanglePlacement::centred);
     }
 
     g.setColour(juce::Colour(0xffd6d9e0));
     g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
     for (const auto& c : choices) {
         const auto labelArea = c.bounds.withY(c.bounds.getY() - 18).withHeight(16);
+        if (badgeStripSprite.isValid()) {
+            g.drawImage(Roots96Ui::extractStripFrame(badgeStripSprite, 0), labelArea.toFloat(),
+                        juce::RectanglePlacement::stretchToFit);
+        }
         g.drawText(c.label, labelArea, juce::Justification::centred);
     }
 
