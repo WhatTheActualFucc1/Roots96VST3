@@ -70,6 +70,47 @@ public:
     void filesDropped(const juce::StringArray& files, int x, int y) override;
 
 private:
+    struct UserPreset {
+        juce::String name;
+        int channelIdx = 0;
+        int boostEnIdx = 1;
+        int boostCharIdx = 3;
+        int atkStepIdx = 2;
+        int wahEnIdx = 0;
+        int octEnIdx = 0;
+        int psEnIdx = 0;
+
+        float inputTrim = 5.0f;
+        float preampGain = 6.5f;
+        float headroom = 4.5f;
+        float grind = 6.5f;
+        float thump = 6.0f;
+        float bite = 5.5f;
+        float clank = 5.0f;
+        float midRoar = 4.5f;
+        float tight = 5.5f;
+        float ampSag = 4.5f;
+        float air = 4.5f;
+        float output = 5.5f;
+
+        float bass = 6.0f;
+        float mid = 4.0f;
+        float treble = 6.0f;
+        float presence = 6.0f;
+        float lowMidCut = 5.5f;
+        float gateThr = 3.5f;
+        float gateRel = 2.5f;
+
+        float boostDrv = 4.0f;
+        float boostLvl = 4.5f;
+        float boostTone = 5.5f;
+        float wahSens = 6.5f;
+        float wahPeak = 7.0f;
+        float wahMix = 8.0f;
+        float psSens = 7.0f;
+        float psDepth = 6.5f;
+    };
+
     class SpriteLookAndFeel : public juce::LookAndFeel_V4 {
     public:
         SpriteLookAndFeel(juce::Image knobStrip, juce::Image buttonStrip);
@@ -130,9 +171,13 @@ private:
     std::vector<ChoiceSlot> choices;
     std::vector<ToggleSlot> toggles;
     std::vector<IrKnob> irKnobs;
+    std::vector<UserPreset> userPresets;
 
     juce::ComboBox presetBox;
     juce::TextButton applyPresetButton;
+    juce::TextButton savePresetButton;
+    juce::TextButton deletePresetButton;
+    std::unique_ptr<juce::AlertWindow> savePresetDialog;
 
     juce::Rectangle<int> headBannerRect;
     juce::Rectangle<int> headBadgeRect;
@@ -180,9 +225,18 @@ private:
     void configureTooltips();
     void addToggle(const char* paramId, const char* label);
 
+    float getParamPlainValue(const char* paramId, float fallback) const noexcept;
+    int getChoiceIndex(const char* paramId, int fallback) const noexcept;
     void setParamValue(const char* paramId, float plainValue);
     void setChoiceIndex(const char* paramId, int index);
-    void applyFactoryPreset(int presetIndex);
+
+    juce::File getUserPresetsFile() const;
+    void loadUserPresets();
+    void saveUserPresets() const;
+    void refreshPresetBox(int selectId = -1);
+    void applyPresetByIndex(int presetIndex);
+    void openSavePresetDialog();
+    void deleteSelectedUserPreset();
 
     bool isToggleEffectParam(const juce::String& paramId) const noexcept;
     bool isRageChannel(int channelIndex, const juce::String& channelName) const;
