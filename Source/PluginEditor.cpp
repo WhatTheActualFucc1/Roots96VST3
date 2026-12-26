@@ -749,6 +749,9 @@ void Roots96AudioProcessorEditor::deleteSelectedUserPreset() {
 void Roots96AudioProcessorEditor::applyChaosPreset(int idx) {
     const auto& list = getChaosPresets();
     const int count = static_cast<int>(list.size());
+    if (count <= 0)
+        return;
+
     chaosPresetIndex = ((idx % count) + count) % count;
     const auto& pr = list[static_cast<size_t>(chaosPresetIndex)];
 
@@ -764,12 +767,13 @@ void Roots96AudioProcessorEditor::applyChaosPreset(int idx) {
     for (auto& k : chaosKnobs) {
         if (!k.slider || audioProcessor.apvts.getParameter(k.paramId) != nullptr)
             continue;
-        if (juce::String(k.paramId) == "chaos_panic")  k.slider->setValue(pr.panic, juce::sendNotificationSync);
-        if (juce::String(k.paramId) == "chaos_amount") k.slider->setValue(pr.chaos, juce::sendNotificationSync);
-        if (juce::String(k.paramId) == "chaos_speed")  k.slider->setValue(pr.speed, juce::sendNotificationSync);
-        if (juce::String(k.paramId) == "chaos_rise")   k.slider->setValue(pr.rise, juce::sendNotificationSync);
-        if (juce::String(k.paramId) == "chaos_mix")    k.slider->setValue(pr.dryWet, juce::sendNotificationSync);
-        if (juce::String(k.paramId) == "chaos_out")    k.slider->setValue(pr.outputDb, juce::sendNotificationSync);
+        const juce::String pid(k.paramId);
+        if (pid == "chaos_panic")  k.slider->setValue(pr.panic, juce::sendNotificationSync);
+        if (pid == "chaos_amount") k.slider->setValue(pr.chaos, juce::sendNotificationSync);
+        if (pid == "chaos_speed")  k.slider->setValue(pr.speed, juce::sendNotificationSync);
+        if (pid == "chaos_rise")   k.slider->setValue(pr.rise, juce::sendNotificationSync);
+        if (pid == "chaos_mix")    k.slider->setValue(pr.dryWet, juce::sendNotificationSync);
+        if (pid == "chaos_out")    k.slider->setValue(pr.outputDb, juce::sendNotificationSync);
     }
 
     repaint();
@@ -1626,7 +1630,9 @@ void Roots96AudioProcessorEditor::paintChaosDrawer(juce::Graphics& g, juce::Colo
     drawTab(chaosTabTunerRect, "TUNER", chaosDrawerTab == 1);
 
     if (chaosDrawerTab == 0) {
-        const auto& pr = getChaosPresets()[static_cast<size_t>(chaosPresetIndex)];
+        const auto& presets = getChaosPresets();
+        const int safeIdx = juce::jlimit(0, static_cast<int>(presets.size()) - 1, chaosPresetIndex);
+        const auto& pr = presets[static_cast<size_t>(safeIdx)];
         g.setColour(juce::Colour(0xff15171c));
         g.fillRoundedRectangle(chaosPresetRect.toFloat(), 3.0f);
         g.setColour(accent.withAlpha(0.7f));
