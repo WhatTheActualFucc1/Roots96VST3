@@ -46,7 +46,15 @@ inline juce::Font makePanelFont(float height, bool bold = false) {
 }
 
 inline juce::Font makeBadgeFont(float height) {
-    return juce::Font(juce::FontOptions("Impact", height, juce::Font::bold));
+    const juce::StringArray candidates { "Arial Black", "Bahnschrift", "Impact", "Segoe UI" };
+    const auto installed = juce::Font::findFonts();
+    for (const auto& name : candidates) {
+        for (const auto& f : installed) {
+            if (f.getName().equalsIgnoreCase(name))
+                return juce::Font(juce::FontOptions(name, height, juce::Font::bold));
+        }
+    }
+    return juce::Font(juce::FontOptions("Arial", height, juce::Font::bold));
 }
 } // namespace Roots96Ui
 
@@ -106,10 +114,10 @@ public:
                                          static_cast<float>(width),
                                          static_cast<float>(height));
 
-        g.setColour(isButtonDown ? juce::Colour(0xff26221a) : juce::Colour(0xff131418));
+        g.setColour(isButtonDown ? juce::Colour(0xff1e2026) : juce::Colour(0xff121317));
         g.fillRoundedRectangle(dst, 2.0f);
 
-        g.setColour(isOn ? accentColour.withAlpha(0.85f) : juce::Colour(0x44d7b36a));
+        g.setColour(isOn ? accentColour.withAlpha(0.75f) : juce::Colour(0x28ffffff));
         g.drawRoundedRectangle(dst.reduced(0.6f), 2.0f, 1.0f);
 
         const juce::Rectangle<float> dot(6.0f, height * 0.5f - 3.0f, 6.0f, 6.0f);
@@ -135,14 +143,14 @@ public:
         const bool isActive = button.getToggleState() || shouldDrawButtonAsDown;
         const juce::Rectangle<float> dst = button.getLocalBounds().toFloat();
 
-        g.setColour(isActive ? juce::Colour(0xff242018) : juce::Colour(0xff131418));
+        g.setColour(isActive ? juce::Colour(0xff1f2127) : juce::Colour(0xff121317));
         g.fillRoundedRectangle(dst, 2.0f);
 
-        g.setColour(isActive ? accentColour.withAlpha(0.9f) : juce::Colour(0x55d7b36a));
+        g.setColour(isActive ? accentColour.withAlpha(0.8f) : juce::Colour(0x28ffffff));
         g.drawRoundedRectangle(dst.reduced(0.6f), 2.0f, 1.0f);
 
         if (shouldDrawButtonAsHighlighted && !isActive) {
-            g.setColour(juce::Colour(0x14ffffff));
+            g.setColour(juce::Colour(0x12ffffff));
             g.fillRoundedRectangle(dst.reduced(1.0f), 2.0f);
         }
     }
@@ -283,6 +291,9 @@ private:
     bool isToggleEffectParam(const juce::String& paramId) const noexcept;
     bool isRageChannel(int channelIndex, const juce::String& channelName) const;
     juce::Colour getChannelColour(int channelIndex, const juce::String& channelName) const;
+    juce::Colour getBoostCharColour(const juce::String& charName, juce::Colour fallback) const;
+    void drawToggleSwitch(juce::Graphics& g, const juce::Rectangle<float>& bounds,
+                          const juce::String& label, bool isOn, juce::Colour ledColour) const;
     void drawVentSlots(juce::Graphics& g, const juce::Rectangle<int>& area, juce::Colour tint) const;
     void drawSpriteFallbackBackground(juce::Graphics& g) const;
 
