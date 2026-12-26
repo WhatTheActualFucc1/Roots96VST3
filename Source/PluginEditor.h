@@ -280,6 +280,7 @@ private:
     void setChoiceIndex(const char* paramId, int index);
     void addToggle(const char* paramId, const char* label);
     void configureTooltips();
+    bool isToggleEffectParam(const juce::String& paramId) const noexcept;
     bool isRageChannel(int channelIndex, const juce::String& channelName) const;
     juce::Colour getChannelColour(int channelIndex, const juce::String& channelName) const;
     void drawVentSlots(juce::Graphics& g, const juce::Rectangle<int>& area, juce::Colour tint) const;
