@@ -2,6 +2,7 @@
 #include "PluginEditor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <cmath>
+#include <vector>
 
 namespace {
 juce::AudioProcessorValueTreeState::ParameterLayout buildParameterLayout() {
@@ -110,8 +111,6 @@ bool Roots96AudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) c
 void Roots96AudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
     currentBlockSize = static_cast<juce::uint32>(juce::jmax(1, samplesPerBlock));
-
-    dsp.prepare(currentSampleRate, static_cast<int>(currentBlockSize));
 
     juce::dsp::ProcessSpec spec;
     spec.sampleRate = currentSampleRate;
@@ -257,57 +256,47 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     for (int i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
         buffer.clear(i, 0, buffer.getNumSamples());
 
-    Roots96Params p;
-    auto loadF = [&](const char* id) {
+    auto loadF = [&](const char* id, float fallback) {
         auto* raw = apvts.getRawParameterValue(id);
-        return raw != nullptr ? raw->load() : 0.0f;
+        return raw != nullptr ? raw->load() : fallback;
     };
-    auto loadI = [&](const char* id) { return static_cast<int>(std::lround(loadF(id))); };
-    auto loadB = [&](const char* id) { return loadF(id) >= 0.5f ? 1 : 0; };
 
-    p.grind = loadF("grind");
-    p.thump = loadF("thump");
-    p.bite = loadF("bite");
-    p.clank = loadF("clank");
-    p.midRoar = loadF("mid_roar");
-    p.tight = loadF("tight");
-    p.preampGain = loadF("preamp_gain");
-    p.inputTrim = loadF("input_trim");
-    p.headroom = loadF("headroom");
-    p.bass = loadF("bass");
-    p.mid = loadF("mid");
-    p.treble = loadF("treble");
-    p.presence = loadF("presence");
-    p.lowMidCut = loadF("low_mid_cut");
-    p.gateThresh = loadF("gate_thr");
-    p.gateRelease = loadF("gate_rel");
-    p.output = loadF("output");
+    const bool powerOn = loadF("power", 1.0f) >= 0.5f;
+    if (!powerOn) {
+        applyIrStage(buffer);
+        return;
+    }
 
-    p.channel = loadI("channel");
-    p.boostEnable = loadI("boost_en");
-    p.boostCharacter = loadI("boost_char");
-    p.boostDrive = loadF("boost_drv");
-    p.boostLevel = loadF("boost_lvl");
-    p.boostTone = loadF("boost_tone");
-    p.ampSag = loadF("amp_sag");
-    p.air = loadF("air");
-    p.precisionAttack = loadI("atk_step");
-    p.power = loadB("power");
+    const int channel = static_cast<int>(std::lround(loadF("channel", 0.0f)));
+    const bool boostOn = loadF("boost_en", 0.0f) >= 0.5f;
+    const float boostDrv = loadF("boost_drv", 5.0f) / 10.0f;
+    const float boostLvl = loadF("boost_lvl", 5.0f) / 10.0f;
 
-    p.wahEnable = loadI("wah_en");
-    p.wahSens = loadF("wah_sens");
-    p.wahPeak = loadF("wah_peak");
-    p.wahMix = loadF("wah_mix");
-    p.octaveEnable = loadI("oct_en");
-    p.pitchEnable = loadI("ps_en");
-    p.pitchSens = loadF("ps_sens");
-    p.pitchDepth = loadF("ps_depth");
+    const float inputTrim = juce::Decibels::decibelsToGain((loadF("input_trim", 5.0f) - 5.0f) * 3.6f);
+    const float preampGain = loadF("preamp_gain", 5.0f) / 10.0f;
+    const float headroom = juce::jmax(0.25f, loadF("headroom", 5.0f) / 5.0f);
+    const float grind = loadF("grind", 5.0f) / 10.0f;
+    const float outputGain = juce::Decibels::decibelsToGain((loadF("output", 5.0f) - 5.0f) * 3.6f);
 
-    float* L = buffer.getWritePointer(0);
-    float* R = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
-    dsp.processBlock(L, R, buffer.getNumSamples(), p);
+    const float channelDrive = channel > 0 ? 1.55f : 1.0f;
+    const float drive = (1.0f + preampGain * 14.0f) * channelDrive
+                        * (boostOn ? (1.0f + boostDrv * 3.0f) : 1.0f);
+    const float boostGain = boostOn ? (0.7f + boostLvl * 1.4f) : 1.0f;
+
+    buffer.applyGain(inputTrim * boostGain);
+
+    for (int ch = 0; ch < buffer.getNumChannels(); ++ch) {
+        auto* data = buffer.getWritePointer(ch);
+        for (int i = 0; i < buffer.getNumSamples(); ++i) {
+            const float x = data[i] * drive;
+            const float sat = std::tanh(x / headroom) * headroom;
+            const float gritLayer = std::tanh(x * (1.5f + grind * 3.0f)) * (0.15f * grind);
+            data[i] = sat + gritLayer;
+        }
+    }
 
     applyIrStage(buffer);
+    buffer.applyGain(outputGain);
 }
 
 juce::AudioProcessorEditor* Roots96AudioProcessor::createEditor() {
