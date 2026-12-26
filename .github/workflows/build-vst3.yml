@@ -20,17 +20,14 @@ jobs:
       - name: Build Roots96V67 VST3
         run: cmake --build build-win --config Release --target Roots96V67_VST3 --parallel
 
-      - name: Stage VST3 and sprites
+      - name: Stage VST3
         shell: pwsh
         run: |
           $stage = "dist-win/ROOTS-96 V6.7"
-          New-Item -ItemType Directory -Force -Path "$stage/Assets" | Out-Null
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
           $vst3 = Get-ChildItem -Path "build-win" -Filter "*.vst3" -Directory -Recurse | Select-Object -First 1
           if (-not $vst3) { throw "VST3 bundle not found" }
           Copy-Item -Path $vst3.FullName -Destination $stage -Recurse -Force
-          if (Test-Path "Assets") {
-            Copy-Item -Path "Assets/*.png" -Destination "$stage/Assets" -Force -ErrorAction SilentlyContinue
-          }
 
       - name: Upload Windows VST3 artifact
         uses: actions/upload-artifact@v4
@@ -52,16 +49,13 @@ jobs:
       - name: Build Roots96V67 VST3
         run: cmake --build build-mac --config Release --target Roots96V67_VST3 --parallel
 
-      - name: Stage VST3 and sprites
+      - name: Stage VST3
         run: |
           STAGE="dist-mac/ROOTS-96 V6.7"
-          mkdir -p "$STAGE/Assets"
+          mkdir -p "$STAGE"
           VST3_DIR=$(find build-mac -name "*.vst3" -type d | head -n 1)
           [ -z "$VST3_DIR" ] && exit 1
           cp -R "$VST3_DIR" "$STAGE/"
-          if [ -d "Assets" ]; then
-            cp Assets/*.png "$STAGE/Assets/" 2>/dev/null || true
-          fi
 
       - name: Upload macOS VST3 artifact
         uses: actions/upload-artifact@v4
