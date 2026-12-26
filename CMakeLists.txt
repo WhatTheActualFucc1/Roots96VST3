@@ -29,7 +29,11 @@ target_sources(Roots96V67 PRIVATE
   Source/Roots96Dsp.h
   Source/PluginProcessor.h
   Source/PluginProcessor.cpp
+  Source/PluginEditor.h
+  Source/PluginEditor.cpp
 )
+
+set(ASIO_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/asiosdk" CACHE PATH "Path to Steinberg ASIO SDK")
 
 target_compile_definitions(Roots96V67 PUBLIC
   JUCE_WEB_BROWSER=0
@@ -37,7 +41,20 @@ target_compile_definitions(Roots96V67 PUBLIC
   JUCE_VST3_CAN_REPLACE_HOST=1
 )
 
+if(WIN32 AND EXISTS "${ASIO_SDK_DIR}/common/iasiodrv.h")
+  message(STATUS "Enabling ASIO support using SDK at: ${ASIO_SDK_DIR}")
+  target_compile_definitions(Roots96V67 PUBLIC
+    JUCE_ASIO=1
+  )
+  target_include_directories(Roots96V67 PRIVATE
+    "${ASIO_SDK_DIR}/common"
+  )
+elseif(WIN32)
+  message(WARNING "ASIO SDK not found at ${ASIO_SDK_DIR}; building Standalone without ASIO")
+endif()
+
 target_link_libraries(Roots96V67 PRIVATE
+  juce::juce_audio_devices
   juce::juce_audio_utils
   juce::juce_dsp
   juce::juce_recommended_config_flags
