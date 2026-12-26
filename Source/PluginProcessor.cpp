@@ -1,5 +1,6 @@
-// PluginProcessor.cpp
 #include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include <cmath>
 
 namespace {
 juce::AudioProcessorValueTreeState::ParameterLayout makeLayout() {
@@ -41,8 +42,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeLayout() {
     add010("air", "AIR", 4.5f);
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         "atk_step", "PRECISION ATTACK", juce::StringArray{"1", "2", "3", "4", "5", "6"}, 2));
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        "power", "POWER", juce::StringArray{"BYPASS", "ON"}, 1));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{"power", 1},
+        "POWER",
+        true,
+        juce::AudioParameterBoolAttributes()
+            .withStringFromValueFunction(
+                [](bool value, int) { return value ? juce::String("ON") : juce::String("BYPASS"); })
+            .withValueFromStringFunction(
+                [](const juce::String& text) {
+                    const auto t = text.trim().toUpperCase();
+                    return t == "ON" || t == "1" || t == "TRUE";
+                })));
 
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         "wah_en", "WAH ENABLE", juce::StringArray{"OFF", "ON"}, 0));
@@ -75,25 +87,45 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     Roots96Params p;
     auto loadF = [&](const char* id) { return apvts.getRawParameterValue(id)->load(); };
     auto loadI = [&](const char* id) { return static_cast<int>(std::lround(loadF(id))); };
+    auto loadB = [&](const char* id) { return loadF(id) >= 0.5f ? 1 : 0; };
 
-    p.grind = loadF("grind"); p.thump = loadF("thump"); p.bite = loadF("bite");
-    p.clank = loadF("clank"); p.midRoar = loadF("mid_roar"); p.tight = loadF("tight");
-    p.preampGain = loadF("preamp_gain"); p.inputTrim = loadF("input_trim");
-    p.headroom = loadF("headroom"); p.bass = loadF("bass"); p.mid = loadF("mid");
-    p.treble = loadF("treble"); p.presence = loadF("presence");
-    p.lowMidCut = loadF("low_mid_cut"); p.gateThresh = loadF("gate_thr");
-    p.gateRelease = loadF("gate_rel"); p.output = loadF("output");
+    p.grind = loadF("grind");
+    p.thump = loadF("thump");
+    p.bite = loadF("bite");
+    p.clank = loadF("clank");
+    p.midRoar = loadF("mid_roar");
+    p.tight = loadF("tight");
+    p.preampGain = loadF("preamp_gain");
+    p.inputTrim = loadF("input_trim");
+    p.headroom = loadF("headroom");
+    p.bass = loadF("bass");
+    p.mid = loadF("mid");
+    p.treble = loadF("treble");
+    p.presence = loadF("presence");
+    p.lowMidCut = loadF("low_mid_cut");
+    p.gateThresh = loadF("gate_thr");
+    p.gateRelease = loadF("gate_rel");
+    p.output = loadF("output");
 
-    p.channel = loadI("channel"); p.boostEnable = loadI("boost_en");
-    p.boostCharacter = loadI("boost_char"); p.boostDrive = loadF("boost_drv");
-    p.boostLevel = loadF("boost_lvl"); p.boostTone = loadF("boost_tone");
-    p.ampSag = loadF("amp_sag"); p.air = loadF("air");
-    p.precisionAttack = loadI("atk_step"); p.power = loadI("power");
+    p.channel = loadI("channel");
+    p.boostEnable = loadI("boost_en");
+    p.boostCharacter = loadI("boost_char");
+    p.boostDrive = loadF("boost_drv");
+    p.boostLevel = loadF("boost_lvl");
+    p.boostTone = loadF("boost_tone");
+    p.ampSag = loadF("amp_sag");
+    p.air = loadF("air");
+    p.precisionAttack = loadI("atk_step");
+    p.power = loadB("power");
 
-    p.wahEnable = loadI("wah_en"); p.wahSens = loadF("wah_sens");
-    p.wahPeak = loadF("wah_peak"); p.wahMix = loadF("wah_mix");
-    p.octaveEnable = loadI("oct_en"); p.pitchEnable = loadI("ps_en");
-    p.pitchSens = loadF("ps_sens"); p.pitchDepth = loadF("ps_depth");
+    p.wahEnable = loadI("wah_en");
+    p.wahSens = loadF("wah_sens");
+    p.wahPeak = loadF("wah_peak");
+    p.wahMix = loadF("wah_mix");
+    p.octaveEnable = loadI("oct_en");
+    p.pitchEnable = loadI("ps_en");
+    p.pitchSens = loadF("ps_sens");
+    p.pitchDepth = loadF("ps_depth");
 
     float* L = buffer.getWritePointer(0);
     float* R = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
@@ -101,7 +133,7 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
 }
 
 juce::AudioProcessorEditor* Roots96AudioProcessor::createEditor() {
-    return new juce::GenericAudioProcessorEditor(*this); // замените на Roots96Editor для спрайтов 1500x900
+    return new Roots96AudioProcessorEditor(*this);
 }
 
 void Roots96AudioProcessor::getStateInformation(juce::MemoryBlock& destData) {
