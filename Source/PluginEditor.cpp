@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include <array>
+#include <initializer_list>
 
 #if ROOTS96_HAS_BINARY_ASSETS
 #include "BinaryData.h"
@@ -663,12 +664,13 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                 g.drawImage(logoSprite, titleRect.toFloat(), juce::RectanglePlacement::centred);
             } else {
                 juce::GlyphArrangement glyphs;
-                glyphs.addFittedText(Roots96Ui::makeBadgeFont(36.0f),
-                                     "ROOTS-96",
-                                     titleRect.toFloat(),
-                                     juce::Justification::centred,
-                                     1,
-                                     0.7f);
+                const auto badgeFont = Roots96Ui::makeBadgeFont(36.0f);
+                glyphs.addJustifiedText(badgeFont,
+                                        "ROOTS-96",
+                                        titleRect.toFloat().getX(),
+                                        titleRect.toFloat().getY() + badgeFont.getAscent(),
+                                        titleRect.toFloat().getWidth(),
+                                        juce::Justification::centred);
                 juce::Path titlePath;
                 glyphs.createPath(titlePath);
 
