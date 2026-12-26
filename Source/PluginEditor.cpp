@@ -97,29 +97,29 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawButtonBackground(
         const int frame = shouldDrawButtonAsDown ? 2 : (shouldDrawButtonAsHighlighted ? 1 : 0);
         const auto img = Roots96Ui::extractStripFrame(buttonStrip, frame, 3);
         g.drawImage(img, r, juce::RectanglePlacement::stretchToFit);
-        g.setColour(juce::Colour(0x88000000));
+        g.setColour(juce::Colour(0x99000000));
         g.fillRoundedRectangle(r, 3.0f);
-        g.setColour(accentColour.withAlpha(shouldDrawButtonAsDown ? 1.0f : 0.75f));
-        g.drawRoundedRectangle(r.reduced(0.6f), 3.0f, 1.1f);
+        g.setColour(juce::Colour(0x55ffffff));
+        g.drawRoundedRectangle(r.reduced(0.6f), 3.0f, 1.0f);
         return;
     }
 
     const juce::Colour base = backgroundColour.isTransparent() ? juce::Colour(0xff1b1e26) : backgroundColour;
-    g.setColour(shouldDrawButtonAsDown ? accentColour.darker(0.35f) : base);
+    g.setColour(shouldDrawButtonAsDown ? base.brighter(0.18f) : base);
     g.fillRoundedRectangle(r, 3.0f);
-    g.setColour(accentColour.withAlpha(shouldDrawButtonAsHighlighted ? 0.95f : 0.55f));
+    g.setColour(shouldDrawButtonAsHighlighted ? juce::Colour(0x88ffffff) : juce::Colour(0x38ffffff));
     g.drawRoundedRectangle(r.reduced(0.6f), 3.0f, 1.0f);
 }
 
 void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawButtonText(
     juce::Graphics& g, juce::TextButton& button,
     bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) {
-    auto r = button.getLocalBounds().reduced(4, 2);
-    g.setFont(Roots96Ui::makePanelFont(10.0f, true));
+    auto r = button.getLocalBounds().reduced(3, 2);
+    g.setFont(Roots96Ui::makePanelFont(9.5f, true));
     const juce::Colour txtCol = shouldDrawButtonAsDown
                                   ? juce::Colour(0xffffffff)
-                                  : (shouldDrawButtonAsHighlighted ? accentColour.brighter(0.35f)
-                                                                   : juce::Colour(0xfffff6e5));
+                                  : (shouldDrawButtonAsHighlighted ? juce::Colour(0xfffff6e5)
+                                                                   : juce::Colour(0xffe6dfd0));
     g.setColour(juce::Colour(0xcc000000));
     g.drawFittedText(button.getButtonText(), r.translated(0, 1), juce::Justification::centred, 1);
     g.setColour(txtCol);
@@ -225,6 +225,7 @@ const std::array<Roots96AudioProcessorEditor::FactoryPreset, 4>& getFactoryPrese
 
 Roots96AudioProcessorEditor::Roots96AudioProcessorEditor(Roots96AudioProcessor& p)
     : AudioProcessorEditor(&p), audioProcessor(p) {
+    loadUserPresets();
     buildControls();
     buildIrDrawerControls();
     buildPresetBar();
@@ -253,9 +254,12 @@ Roots96AudioProcessorEditor::Roots96AudioProcessorEditor(Roots96AudioProcessor& 
 
 Roots96AudioProcessorEditor::~Roots96AudioProcessorEditor() {
     stopTimer();
+    savePresetDialog.reset();
 
     presetBox.setLookAndFeel(nullptr);
     applyPresetButton.setLookAndFeel(nullptr);
+    savePresetButton.setLookAndFeel(nullptr);
+    deletePresetButton.setLookAndFeel(nullptr);
 
     for (auto& k : knobs) {
         if (k.slider)
@@ -285,17 +289,157 @@ juce::Colour Roots96AudioProcessorEditor::getBoostCharColour(const juce::String&
     return fallback;
 }
 
-void Roots96AudioProcessorEditor::buildPresetBar() {
-    const auto& presets = getFactoryPresets();
-    presetBox.clear(juce::dontSendNotification);
-    for (size_t i = 0; i < presets.size(); ++i) {
-        presetBox.addItem(presets[i].name, static_cast<int>(i + 1));
+juce::File Roots96AudioProcessorEditor::getUserPresetsFile() const {
+    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+        .getChildFile("Roots96")
+        .getChildFile("presets.xml");
+}
+
+void Roots96AudioProcessorEditor::loadUserPresets() {
+    userPresets.clear();
+    const auto file = getUserPresetsFile();
+    if (!file.existsAsFile())
+        return;
+
+    std::unique_ptr<juce::XmlElement> root(juce::XmlDocument::parse(file));
+    if (root == nullptr || !root->hasTagName("ROOTS96_USER_PRESETS"))
+        return;
+
+    for (auto* elem : root->getChildIterator()) {
+        if (!elem->hasTagName("Preset"))
+            continue;
+
+        UserPreset p;
+        p.name = elem->getStringAttribute("name").trim();
+        if (p.name.isEmpty())
+            continue;
+
+        p.channelIdx   = elem->getIntAttribute("channel", 0);
+        p.boostEnIdx   = elem->getIntAttribute("boost_en", 1);
+        p.boostCharIdx = elem->getIntAttribute("boost_char", 3);
+        p.atkStepIdx   = elem->getIntAttribute("atk_step", 2);
+        p.wahEnIdx     = elem->getIntAttribute("wah_en", 0);
+        p.octEnIdx     = elem->getIntAttribute("oct_en", 0);
+        p.psEnIdx      = elem->getIntAttribute("ps_en", 0);
+
+        p.inputTrim    = static_cast<float>(elem->getDoubleAttribute("input_trim", 5.0));
+        p.preampGain   = static_cast<float>(elem->getDoubleAttribute("preamp_gain", 6.5));
+        p.headroom     = static_cast<float>(elem->getDoubleAttribute("headroom", 4.5));
+        p.grind        = static_cast<float>(elem->getDoubleAttribute("grind", 6.5));
+        p.thump        = static_cast<float>(elem->getDoubleAttribute("thump", 6.0));
+        p.bite         = static_cast<float>(elem->getDoubleAttribute("bite", 5.5));
+        p.clank        = static_cast<float>(elem->getDoubleAttribute("clank", 5.0));
+        p.midRoar      = static_cast<float>(elem->getDoubleAttribute("mid_roar", 4.5));
+        p.tight        = static_cast<float>(elem->getDoubleAttribute("tight", 5.5));
+        p.ampSag       = static_cast<float>(elem->getDoubleAttribute("amp_sag", 4.5));
+        p.air          = static_cast<float>(elem->getDoubleAttribute("air", 4.5));
+        p.output       = static_cast<float>(elem->getDoubleAttribute("output", 5.5));
+
+        p.bass         = static_cast<float>(elem->getDoubleAttribute("bass", 6.0));
+        p.mid          = static_cast<float>(elem->getDoubleAttribute("mid", 4.0));
+        p.treble       = static_cast<float>(elem->getDoubleAttribute("treble", 6.0));
+        p.presence     = static_cast<float>(elem->getDoubleAttribute("presence", 6.0));
+        p.lowMidCut    = static_cast<float>(elem->getDoubleAttribute("low_mid_cut", 5.5));
+        p.gateThr      = static_cast<float>(elem->getDoubleAttribute("gate_thr", 3.5));
+        p.gateRel      = static_cast<float>(elem->getDoubleAttribute("gate_rel", 2.5));
+
+        p.boostDrv     = static_cast<float>(elem->getDoubleAttribute("boost_drv", 4.0));
+        p.boostLvl     = static_cast<float>(elem->getDoubleAttribute("boost_lvl", 4.5));
+        p.boostTone    = static_cast<float>(elem->getDoubleAttribute("boost_tone", 5.5));
+        p.wahSens      = static_cast<float>(elem->getDoubleAttribute("wah_sens", 6.5));
+        p.wahPeak      = static_cast<float>(elem->getDoubleAttribute("wah_peak", 7.0));
+        p.wahMix       = static_cast<float>(elem->getDoubleAttribute("wah_mix", 8.0));
+        p.psSens       = static_cast<float>(elem->getDoubleAttribute("ps_sens", 7.0));
+        p.psDepth      = static_cast<float>(elem->getDoubleAttribute("ps_depth", 6.5));
+
+        userPresets.push_back(std::move(p));
     }
-    presetBox.setSelectedId(1, juce::dontSendNotification);
+}
+
+void Roots96AudioProcessorEditor::saveUserPresets() const {
+    const auto file = getUserPresetsFile();
+    file.getParentDirectory().createDirectory();
+
+    juce::XmlElement root("ROOTS96_USER_PRESETS");
+    for (const auto& p : userPresets) {
+        auto* elem = root.createNewChildElement("Preset");
+        elem->setAttribute("name", p.name);
+        elem->setAttribute("channel", p.channelIdx);
+        elem->setAttribute("boost_en", p.boostEnIdx);
+        elem->setAttribute("boost_char", p.boostCharIdx);
+        elem->setAttribute("atk_step", p.atkStepIdx);
+        elem->setAttribute("wah_en", p.wahEnIdx);
+        elem->setAttribute("oct_en", p.octEnIdx);
+        elem->setAttribute("ps_en", p.psEnIdx);
+
+        elem->setAttribute("input_trim", p.inputTrim);
+        elem->setAttribute("preamp_gain", p.preampGain);
+        elem->setAttribute("headroom", p.headroom);
+        elem->setAttribute("grind", p.grind);
+        elem->setAttribute("thump", p.thump);
+        elem->setAttribute("bite", p.bite);
+        elem->setAttribute("clank", p.clank);
+        elem->setAttribute("mid_roar", p.midRoar);
+        elem->setAttribute("tight", p.tight);
+        elem->setAttribute("amp_sag", p.ampSag);
+        elem->setAttribute("air", p.air);
+        elem->setAttribute("output", p.output);
+
+        elem->setAttribute("bass", p.bass);
+        elem->setAttribute("mid", p.mid);
+        elem->setAttribute("treble", p.treble);
+        elem->setAttribute("presence", p.presence);
+        elem->setAttribute("low_mid_cut", p.lowMidCut);
+        elem->setAttribute("gate_thr", p.gateThr);
+        elem->setAttribute("gate_rel", p.gateRel);
+
+        elem->setAttribute("boost_drv", p.boostDrv);
+        elem->setAttribute("boost_lvl", p.boostLvl);
+        elem->setAttribute("boost_tone", p.boostTone);
+        elem->setAttribute("wah_sens", p.wahSens);
+        elem->setAttribute("wah_peak", p.wahPeak);
+        elem->setAttribute("wah_mix", p.wahMix);
+        elem->setAttribute("ps_sens", p.psSens);
+        elem->setAttribute("ps_depth", p.psDepth);
+    }
+
+    root.writeTo(file);
+}
+
+void Roots96AudioProcessorEditor::refreshPresetBox(int selectId) {
+    const auto& factory = getFactoryPresets();
+    presetBox.clear(juce::dontSendNotification);
+
+    int nextId = 1;
+    for (const auto& p : factory) {
+        presetBox.addItem(p.name, nextId++);
+    }
+    if (!userPresets.empty()) {
+        presetBox.addSeparator();
+        for (const auto& p : userPresets) {
+            presetBox.addItem(u8("[User] ") + p.name, nextId++);
+        }
+    }
+
+    const int maxId = static_cast<int>(factory.size() + userPresets.size());
+    const int targetId = selectId > 0 ? juce::jmin(selectId, maxId) : 1;
+    if (maxId > 0)
+        presetBox.setSelectedId(targetId, juce::dontSendNotification);
+
+    const int selectedIdx = presetBox.getSelectedId() - 1;
+    deletePresetButton.setEnabled(selectedIdx >= static_cast<int>(factory.size()));
+}
+
+void Roots96AudioProcessorEditor::buildPresetBar() {
     presetBox.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff101114));
     presetBox.setColour(juce::ComboBox::textColourId, juce::Colour(0xfff5ebd6));
     presetBox.setColour(juce::ComboBox::outlineColourId, juce::Colour(0x44ffffff));
-    presetBox.setTooltip(u8("Пресеты: Groove, Tight Riff, Drop Octave, Rage Wah"));
+    presetBox.setTooltip(u8("Заводские и пользовательские пресеты"));
+    presetBox.onChange = [this]() {
+        const int idx = presetBox.getSelectedId() - 1;
+        const int factoryCount = static_cast<int>(getFactoryPresets().size());
+        deletePresetButton.setEnabled(idx >= factoryCount);
+    };
     addAndMakeVisible(presetBox);
 
     applyPresetButton.setButtonText("LOAD");
@@ -305,9 +449,38 @@ void Roots96AudioProcessorEditor::buildPresetBar() {
     applyPresetButton.onClick = [this]() {
         const int id = presetBox.getSelectedId();
         if (id > 0)
-            applyFactoryPreset(id - 1);
+            applyPresetByIndex(id - 1);
     };
     addAndMakeVisible(applyPresetButton);
+
+    savePresetButton.setButtonText("SAVE");
+    savePresetButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff1a1d24));
+    savePresetButton.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffe6dfd0));
+    savePresetButton.setTooltip(u8("Сохранить текущие настройки как пользовательский пресет"));
+    savePresetButton.onClick = [this]() { openSavePresetDialog(); };
+    addAndMakeVisible(savePresetButton);
+
+    deletePresetButton.setButtonText("DEL");
+    deletePresetButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff221618));
+    deletePresetButton.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffe6b8b8));
+    deletePresetButton.setTooltip(u8("Удалить выбранный пользовательский пресет"));
+    deletePresetButton.onClick = [this]() { deleteSelectedUserPreset(); };
+    addAndMakeVisible(deletePresetButton);
+
+    refreshPresetBox(1);
+}
+
+float Roots96AudioProcessorEditor::getParamPlainValue(const char* paramId, float fallback) const noexcept {
+    auto* raw = audioProcessor.apvts.getRawParameterValue(paramId);
+    return raw != nullptr ? raw->load() : fallback;
+}
+
+int Roots96AudioProcessorEditor::getChoiceIndex(const char* paramId, int fallback) const noexcept {
+    if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
+            audioProcessor.apvts.getParameter(paramId))) {
+        return choice->getIndex();
+    }
+    return fallback;
 }
 
 void Roots96AudioProcessorEditor::setParamValue(const char* paramId, float plainValue) {
@@ -330,62 +503,190 @@ void Roots96AudioProcessorEditor::setChoiceIndex(const char* paramId, int index)
     }
 }
 
-void Roots96AudioProcessorEditor::applyFactoryPreset(int presetIndex) {
-    const auto& presets = getFactoryPresets();
-    if (presetIndex < 0 || presetIndex >= static_cast<int>(presets.size()))
+void Roots96AudioProcessorEditor::applyPresetByIndex(int presetIndex) {
+    const auto& factory = getFactoryPresets();
+    const int factoryCount = static_cast<int>(factory.size());
+    if (presetIndex < 0)
         return;
 
-    const auto& pr = presets[static_cast<size_t>(presetIndex)];
+    auto applyValues = [&](int channelIdx, int boostEnIdx, int boostCharIdx, int atkStepIdx,
+                           int wahEnIdx, int octEnIdx, int psEnIdx,
+                           float inputTrim, float preampGain, float headroom, float grind,
+                           float thump, float bite, float clank, float midRoar, float tight,
+                           float ampSag, float air, float output,
+                           float bass, float mid, float treble, float presence, float lowMidCut,
+                           float gateThr, float gateRel,
+                           float boostDrv, float boostLvl, float boostTone,
+                           float wahSens, float wahPeak, float wahMix,
+                           float psSens, float psDepth) {
+        setChoiceIndex("channel", channelIdx);
+        setChoiceIndex("boost_en", boostEnIdx);
+        setChoiceIndex("boost_char", boostCharIdx);
+        setChoiceIndex("atk_step", atkStepIdx);
+        setChoiceIndex("wah_en", wahEnIdx);
+        setChoiceIndex("oct_en", octEnIdx);
+        setChoiceIndex("ps_en", psEnIdx);
 
-    setChoiceIndex("channel", pr.channelIdx);
-    setChoiceIndex("boost_en", pr.boostEnIdx);
-    setChoiceIndex("boost_char", pr.boostCharIdx);
-    setChoiceIndex("atk_step", pr.atkStepIdx);
-    setChoiceIndex("wah_en", pr.wahEnIdx);
-    setChoiceIndex("oct_en", pr.octEnIdx);
-    setChoiceIndex("ps_en", pr.psEnIdx);
+        setParamValue("input_trim", inputTrim);
+        setParamValue("preamp_gain", preampGain);
+        setParamValue("headroom", headroom);
+        setParamValue("grind", grind);
+        setParamValue("thump", thump);
+        setParamValue("bite", bite);
+        setParamValue("clank", clank);
+        setParamValue("mid_roar", midRoar);
+        setParamValue("tight", tight);
+        setParamValue("amp_sag", ampSag);
+        setParamValue("air", air);
+        setParamValue("output", output);
 
-    setParamValue("input_trim", pr.inputTrim);
-    setParamValue("preamp_gain", pr.preampGain);
-    setParamValue("headroom", pr.headroom);
-    setParamValue("grind", pr.grind);
-    setParamValue("thump", pr.thump);
-    setParamValue("bite", pr.bite);
-    setParamValue("clank", pr.clank);
-    setParamValue("mid_roar", pr.midRoar);
-    setParamValue("tight", pr.tight);
-    setParamValue("amp_sag", pr.ampSag);
-    setParamValue("air", pr.air);
-    setParamValue("output", pr.output);
+        setParamValue("bass", bass);
+        setParamValue("mid", mid);
+        setParamValue("treble", treble);
+        setParamValue("presence", presence);
+        setParamValue("low_mid_cut", lowMidCut);
+        setParamValue("gate_thr", gateThr);
+        setParamValue("gate_rel", gateRel);
 
-    setParamValue("bass", pr.bass);
-    setParamValue("mid", pr.mid);
-    setParamValue("treble", pr.treble);
-    setParamValue("presence", pr.presence);
-    setParamValue("low_mid_cut", pr.lowMidCut);
-    setParamValue("gate_thr", pr.gateThr);
-    setParamValue("gate_rel", pr.gateRel);
+        setParamValue("boost_drv", boostDrv);
+        setParamValue("boost_lvl", boostLvl);
+        setParamValue("boost_tone", boostTone);
+        setParamValue("wah_sens", wahSens);
+        setParamValue("wah_peak", wahPeak);
+        setParamValue("wah_mix", wahMix);
+        setParamValue("ps_sens", psSens);
+        setParamValue("ps_depth", psDepth);
+    };
 
-    setParamValue("boost_drv", pr.boostDrv);
-    setParamValue("boost_lvl", pr.boostLvl);
-    setParamValue("boost_tone", pr.boostTone);
-    setParamValue("wah_sens", pr.wahSens);
-    setParamValue("wah_peak", pr.wahPeak);
-    setParamValue("wah_mix", pr.wahMix);
-    setParamValue("ps_sens", pr.psSens);
-    setParamValue("ps_depth", pr.psDepth);
+    if (presetIndex < factoryCount) {
+        const auto& pr = factory[static_cast<size_t>(presetIndex)];
+        applyValues(pr.channelIdx, pr.boostEnIdx, pr.boostCharIdx, pr.atkStepIdx,
+                    pr.wahEnIdx, pr.octEnIdx, pr.psEnIdx,
+                    pr.inputTrim, pr.preampGain, pr.headroom, pr.grind,
+                    pr.thump, pr.bite, pr.clank, pr.midRoar, pr.tight,
+                    pr.ampSag, pr.air, pr.output,
+                    pr.bass, pr.mid, pr.treble, pr.presence, pr.lowMidCut,
+                    pr.gateThr, pr.gateRel,
+                    pr.boostDrv, pr.boostLvl, pr.boostTone,
+                    pr.wahSens, pr.wahPeak, pr.wahMix,
+                    pr.psSens, pr.psDepth);
+    } else {
+        const size_t userIdx = static_cast<size_t>(presetIndex - factoryCount);
+        if (userIdx >= userPresets.size())
+            return;
+        const auto& pr = userPresets[userIdx];
+        applyValues(pr.channelIdx, pr.boostEnIdx, pr.boostCharIdx, pr.atkStepIdx,
+                    pr.wahEnIdx, pr.octEnIdx, pr.psEnIdx,
+                    pr.inputTrim, pr.preampGain, pr.headroom, pr.grind,
+                    pr.thump, pr.bite, pr.clank, pr.midRoar, pr.tight,
+                    pr.ampSag, pr.air, pr.output,
+                    pr.bass, pr.mid, pr.treble, pr.presence, pr.lowMidCut,
+                    pr.gateThr, pr.gateRel,
+                    pr.boostDrv, pr.boostLvl, pr.boostTone,
+                    pr.wahSens, pr.wahPeak, pr.wahMix,
+                    pr.psSens, pr.psDepth);
+    }
 
     repaint();
 }
 
+void Roots96AudioProcessorEditor::openSavePresetDialog() {
+    savePresetDialog = std::make_unique<juce::AlertWindow>(
+        u8("Сохранить пресет"),
+        u8("Введите название пользовательского пресета:"),
+        juce::MessageBoxIconType::NoIcon);
+
+    savePresetDialog->addTextEditor("name", u8("My Tone"), u8("Название:"));
+    savePresetDialog->addButton(u8("Сохранить"), 1, juce::KeyPress(juce::KeyPress::returnKey));
+    savePresetDialog->addButton(u8("Отмена"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+
+    juce::Component::SafePointer<Roots96AudioProcessorEditor> safeThis(this);
+    savePresetDialog->enterModalState(true, juce::ModalCallbackFunction::create(
+        [safeThis](int result) {
+            if (safeThis == nullptr || safeThis->savePresetDialog == nullptr)
+                return;
+
+            if (result == 1) {
+                juce::String name = safeThis->savePresetDialog->getTextEditorContents("name").trim();
+                if (name.isEmpty())
+                    name = u8("My Tone");
+
+                UserPreset pr;
+                pr.name         = name;
+                pr.channelIdx   = safeThis->getChoiceIndex("channel", 0);
+                pr.boostEnIdx   = safeThis->getChoiceIndex("boost_en", 1);
+                pr.boostCharIdx = safeThis->getChoiceIndex("boost_char", 3);
+                pr.atkStepIdx   = safeThis->getChoiceIndex("atk_step", 2);
+                pr.wahEnIdx     = safeThis->getChoiceIndex("wah_en", 0);
+                pr.octEnIdx     = safeThis->getChoiceIndex("oct_en", 0);
+                pr.psEnIdx      = safeThis->getChoiceIndex("ps_en", 0);
+
+                pr.inputTrim    = safeThis->getParamPlainValue("input_trim", 5.0f);
+                pr.preampGain   = safeThis->getParamPlainValue("preamp_gain", 6.5f);
+                pr.headroom     = safeThis->getParamPlainValue("headroom", 4.5f);
+                pr.grind        = safeThis->getParamPlainValue("grind", 6.5f);
+                pr.thump        = safeThis->getParamPlainValue("thump", 6.0f);
+                pr.bite         = safeThis->getParamPlainValue("bite", 5.5f);
+                pr.clank        = safeThis->getParamPlainValue("clank", 5.0f);
+                pr.midRoar      = safeThis->getParamPlainValue("mid_roar", 4.5f);
+                pr.tight        = safeThis->getParamPlainValue("tight", 5.5f);
+                pr.ampSag       = safeThis->getParamPlainValue("amp_sag", 4.5f);
+                pr.air          = safeThis->getParamPlainValue("air", 4.5f);
+                pr.output       = safeThis->getParamPlainValue("output", 5.5f);
+
+                pr.bass         = safeThis->getParamPlainValue("bass", 6.0f);
+                pr.mid          = safeThis->getParamPlainValue("mid", 4.0f);
+                pr.treble       = safeThis->getParamPlainValue("treble", 6.0f);
+                pr.presence     = safeThis->getParamPlainValue("presence", 6.0f);
+                pr.lowMidCut    = safeThis->getParamPlainValue("low_mid_cut", 5.5f);
+                pr.gateThr      = safeThis->getParamPlainValue("gate_thr", 3.5f);
+                pr.gateRel      = safeThis->getParamPlainValue("gate_rel", 2.5f);
+
+                pr.boostDrv     = safeThis->getParamPlainValue("boost_drv", 4.0f);
+                pr.boostLvl     = safeThis->getParamPlainValue("boost_lvl", 4.5f);
+                pr.boostTone    = safeThis->getParamPlainValue("boost_tone", 5.5f);
+                pr.wahSens      = safeThis->getParamPlainValue("wah_sens", 6.5f);
+                pr.wahPeak      = safeThis->getParamPlainValue("wah_peak", 7.0f);
+                pr.wahMix       = safeThis->getParamPlainValue("wah_mix", 8.0f);
+                pr.psSens       = safeThis->getParamPlainValue("ps_sens", 7.0f);
+                pr.psDepth      = safeThis->getParamPlainValue("ps_depth", 6.5f);
+
+                size_t savedIdx = safeThis->userPresets.size();
+                bool replaced = false;
+                for (size_t i = 0; i < safeThis->userPresets.size(); ++i) {
+                    if (safeThis->userPresets[i].name.equalsIgnoreCase(name)) {
+                        safeThis->userPresets[i] = pr;
+                        savedIdx = i;
+                        replaced = true;
+                        break;
+                    }
+                }
+                if (!replaced)
+                    safeThis->userPresets.push_back(std::move(pr));
+
+                safeThis->saveUserPresets();
+                const int newId = static_cast<int>(getFactoryPresets().size() + savedIdx + 1);
+                safeThis->refreshPresetBox(newId);
+            }
+
+            safeThis->savePresetDialog.reset();
+        }), true);
+}
+
+void Roots96AudioProcessorEditor::deleteSelectedUserPreset() {
+    const int idx = presetBox.getSelectedId() - 1;
+    const int factoryCount = static_cast<int>(getFactoryPresets().size());
+    const int userIdx = idx - factoryCount;
+    if (userIdx < 0 || userIdx >= static_cast<int>(userPresets.size()))
+        return;
+
+    userPresets.erase(userPresets.begin() + userIdx);
+    saveUserPresets();
+    refreshPresetBox(1);
+}
+
 void Roots96AudioProcessorEditor::timerCallback() {
-    const int chIdx = [&]() -> int {
-        if (auto* p = dynamic_cast<juce::AudioParameterChoice*>(
-                audioProcessor.apvts.getParameter("channel"))) {
-            return p->getIndex();
-        }
-        return 0;
-    }();
+    const int chIdx = getChoiceIndex("channel", 0);
     const juce::String chName = [&]() -> juce::String {
         if (auto* p = dynamic_cast<juce::AudioParameterChoice*>(
                 audioProcessor.apvts.getParameter("channel"))) {
@@ -475,6 +776,8 @@ void Roots96AudioProcessorEditor::loadSprites() {
         }
         if (toggleSprite.isValid()) {
             applyPresetButton.setLookAndFeel(spriteLookAndFeel.get());
+            savePresetButton.setLookAndFeel(spriteLookAndFeel.get());
+            deletePresetButton.setLookAndFeel(spriteLookAndFeel.get());
         }
     }
 }
@@ -899,8 +1202,11 @@ void Roots96AudioProcessorEditor::layoutIrDrawer() {
     const bool drawerActive = irDrawerProgress > 0.02f;
     const bool showControls = irDrawerProgress > 0.35f;
 
-    presetBox.setVisible(!drawerActive);
-    applyPresetButton.setVisible(!drawerActive);
+    const bool showPresets = !drawerActive || !presetPanelRect.intersects(irDrawerRect);
+    presetBox.setVisible(showPresets);
+    applyPresetButton.setVisible(showPresets);
+    savePresetButton.setVisible(showPresets);
+    deletePresetButton.setVisible(showPresets);
 
     for (auto& k : knobs) {
         if (k.slider == nullptr)
@@ -1015,13 +1321,7 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         drawSpriteFallbackBackground(g);
     }
 
-    const int channelIndex = [&]() -> int {
-        if (auto* p = dynamic_cast<juce::AudioParameterChoice*>(
-                audioProcessor.apvts.getParameter("channel"))) {
-            return p->getIndex();
-        }
-        return 0;
-    }();
+    const int channelIndex = getChoiceIndex("channel", 0);
     const juce::String channelName = [&]() -> juce::String {
         if (auto* p = dynamic_cast<juce::AudioParameterChoice*>(
                 audioProcessor.apvts.getParameter("channel"))) {
@@ -1047,6 +1347,8 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     const juce::Colour boostLedColour = powerOn
                                           ? getBoostCharColour(boostCharText, chanColour)
                                           : juce::Colour(0xff6b707a);
+
+    const bool drawerActive = irDrawerProgress > 0.02f;
 
     if (!headBannerRect.isEmpty()) {
         if (plateBgSprite.isValid()) {
@@ -1144,17 +1446,17 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             g.fillRoundedRectangle(ledStrip, 1.5f);
         }
 
-        if (!presetPanelRect.isEmpty() && irDrawerProgress <= 0.02f) {
+        if (!presetPanelRect.isEmpty() && (!drawerActive || !presetPanelRect.intersects(irDrawerRect))) {
             const auto pf = presetPanelRect.toFloat();
-            g.setColour(juce::Colour(0xe6111318));
+            g.setColour(juce::Colour(0xf0101216));
             g.fillRoundedRectangle(pf, 4.0f);
-            g.setColour(chanColour.withAlpha(0.55f));
+            g.setColour(juce::Colour(0x30ffffff));
             g.drawRoundedRectangle(pf.reduced(0.6f), 4.0f, 1.0f);
 
-            g.setColour(rageMode ? juce::Colour(0xffe6dfd0) : juce::Colour(0xfff5ebd6));
+            g.setColour(juce::Colour(0xffe6dfd0));
             g.setFont(Roots96Ui::makePanelFont(9.0f, true));
-            g.drawText("PRESET", presetPanelRect.getX() + 8, presetPanelRect.getY() + 4,
-                       90, 12, juce::Justification::centredLeft);
+            g.drawText("PRESETS", presetPanelRect.getX() + 8, presetPanelRect.getY() + 4,
+                       120, 12, juce::Justification::centredLeft);
         }
     }
 
@@ -1226,24 +1528,29 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         if (rect.isEmpty())
             return;
 
+        g.setColour(juce::Colour(0xff07080a));
+        g.fillRect(rect);
+
         if (plateDarkBgSprite.isValid()) {
             juce::Graphics::ScopedSaveState s(g);
-            g.setOpacity(0.95f);
+            g.setOpacity(0.36f);
             g.drawImage(plateDarkBgSprite, rect.toFloat(), juce::RectanglePlacement::stretchToFit);
-        } else {
-            g.setColour(juce::Colour(0xe80c0d10));
-            g.fillRect(rect);
         }
 
-        g.setColour(juce::Colour(0x28ffffff));
+        g.setColour(juce::Colour(0xa8050608));
+        g.fillRect(rect);
+
+        g.setColour(juce::Colour(0x24ffffff));
         g.drawRect(rect.toFloat(), 1.0f);
 
-        g.setColour(chanColour.withAlpha(0.9f));
+        g.setColour(juce::Colour(0xffd6cec0));
         g.setFont(Roots96Ui::makePanelFont(10.5f, true));
         g.drawText(title, rect.getX() + 14, rect.getY() + 7, rect.getWidth() - 28, 16,
                    juce::Justification::centredLeft);
 
         if (dividerStripSprite.isValid()) {
+            juce::Graphics::ScopedSaveState s(g);
+            g.setOpacity(0.45f);
             g.drawImage(Roots96Ui::extractStripFrame(dividerStripSprite, 0),
                         juce::Rectangle<float>(static_cast<float>(rect.getX() + 10),
                                                static_cast<float>(rect.getY() + 26),
@@ -1272,7 +1579,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         }
     }
 
-    const bool drawerActive = irDrawerProgress > 0.02f;
     g.setFont(Roots96Ui::makePanelFont(9.5f, true));
     for (const auto& k : knobs) {
         if (drawerActive && k.bounds.intersects(irDrawerRect))
@@ -1291,20 +1597,28 @@ void Roots96AudioProcessorEditor::resized() {
     const int bannerH = juce::jlimit(148, 224, area.getHeight() / 3);
     headBannerRect = area.removeFromTop(bannerH);
 
-    const int badgeW = juce::jmin(520, juce::roundToInt(headBannerRect.getWidth() * 0.58f));
-    const int badgeH = juce::jmin(118, headBannerRect.getHeight() - 48);
-    headBadgeRect = juce::Rectangle<int>(
-        headBannerRect.getCentreX() - badgeW / 2,
-        headBannerRect.getCentreY() - badgeH / 2,
-        badgeW, badgeH);
-
-    const int presetW = 216;
-    const int presetH = 56;
+    const int presetW = 286;
+    const int presetH = 60;
     const int presetX = headBannerRect.getRight() - presetW - 46;
     const int presetY = headBannerRect.getCentreY() - presetH / 2;
     presetPanelRect = juce::Rectangle<int>(presetX, presetY, presetW, presetH);
-    presetBox.setBounds(presetX + 8, presetY + 20, presetW - 76, 26);
-    applyPresetButton.setBounds(presetX + presetW - 62, presetY + 20, 54, 26);
+
+    const int btnW = 54;
+    const int gapBtn = 4;
+    const int comboW = juce::jmax(90, presetW - 16 - (btnW + gapBtn) * 3);
+    presetBox.setBounds(presetX + 8, presetY + 22, comboW, 26);
+    applyPresetButton.setBounds(presetBox.getRight() + gapBtn, presetY + 22, btnW, 26);
+    savePresetButton.setBounds(applyPresetButton.getRight() + gapBtn, presetY + 22, btnW, 26);
+    deletePresetButton.setBounds(savePresetButton.getRight() + gapBtn, presetY + 22, btnW, 26);
+
+    const int maxBadgeW = juce::jmax(220, (presetX - 16) - (headBannerRect.getX() + 46));
+    const int badgeW = juce::jmin(520, maxBadgeW, juce::roundToInt(headBannerRect.getWidth() * 0.52f));
+    const int badgeH = juce::jmin(118, headBannerRect.getHeight() - 48);
+    const int badgeCenterX = juce::jmin(headBannerRect.getCentreX(), presetX - 24 - badgeW / 2);
+    headBadgeRect = juce::Rectangle<int>(
+        juce::jmax(headBannerRect.getX() + 46, badgeCenterX - badgeW / 2),
+        headBannerRect.getCentreY() - badgeH / 2,
+        badgeW, badgeH);
 
     area.removeFromTop(6);
 
