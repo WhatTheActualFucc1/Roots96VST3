@@ -27,8 +27,8 @@ Roots96AudioProcessorEditor::Roots96AudioProcessorEditor(Roots96AudioProcessor& 
     loadSprites();
 
     setResizable(true, true);
-    setResizeLimits(760, 460, 1920, 1152);
-    setSize(1120, 660);
+    setResizeLimits(920, 580, 1920, 1152);
+    setSize(1240, 740);
 }
 
 Roots96AudioProcessorEditor::~Roots96AudioProcessorEditor() {
@@ -115,10 +115,11 @@ void Roots96AudioProcessorEditor::buildControls() {
 
         slot.slider = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag,
                                                        juce::Slider::TextBoxBelow);
-        slot.slider->setTextBoxStyle(juce::Slider::TextBoxBelow, false, 64, 18);
+        slot.slider->setTextBoxStyle(juce::Slider::TextBoxBelow, false, 56, 16);
         slot.slider->setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xffe05a2b));
         slot.slider->setColour(juce::Slider::thumbColourId, juce::Colour(0xfff2d0a4));
-        slot.slider->setColour(juce::Slider::textBoxTextColourId, juce::Colour(0xffeae6df));
+        slot.slider->setColour(juce::Slider::textBoxTextColourId, juce::Colour(0xfff2ece1));
+        slot.slider->setColour(juce::Slider::textBoxBackgroundColourId, juce::Colour(0xaa111317));
         slot.slider->setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
 
         addAndMakeVisible(*slot.slider);
@@ -223,62 +224,70 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         drawSpriteFallbackBackground(g);
     }
 
-    const auto controlsArea = getLocalBounds().reduced(18);
-    const auto topHeader = controlsArea.withHeight(68);
-    const auto selectorsRow = juce::Rectangle<int>(controlsArea.getX(), topHeader.getBottom() + 4,
-                                                    controlsArea.getWidth(), 68);
-    const auto knobsArea = juce::Rectangle<int>(controlsArea.getX(), selectorsRow.getBottom() + 14,
-                                                controlsArea.getWidth(),
-                                                juce::jmax(120, controlsArea.getBottom() - (selectorsRow.getBottom() + 14)));
+    const auto outer = getLocalBounds().reduced(18);
+    const auto topHeader = outer.withHeight(56);
+    const auto selectorsRow = juce::Rectangle<int>(outer.getX(), topHeader.getBottom() + 8,
+                                                    outer.getWidth(), 74);
+    const auto knobsArea = juce::Rectangle<int>(outer.getX(), selectorsRow.getBottom() + 18,
+                                                outer.getWidth(),
+                                                juce::jmax(160, outer.getBottom() - (selectorsRow.getBottom() + 18)));
 
-    if (plateDarkBgSprite.isValid())
+    if (plateDarkBgSprite.isValid()) {
+        juce::Graphics::ScopedSaveState state(g);
+        g.setOpacity(0.82f);
         g.drawImage(plateDarkBgSprite, selectorsRow.toFloat(), juce::RectanglePlacement::stretchToFit);
-    if (plateBgSprite.isValid())
+    }
+    if (plateBgSprite.isValid()) {
+        juce::Graphics::ScopedSaveState state(g);
+        g.setOpacity(0.92f);
         g.drawImage(plateBgSprite, knobsArea.toFloat(), juce::RectanglePlacement::stretchToFit);
+    }
 
-    const juce::Rectangle<int> logoRect(topHeader.getX() + 6, topHeader.getY() + 6, 290, 54);
+    // Логотип и статус в шапке
+    const juce::Rectangle<int> logoRect(topHeader.getX() + 4, topHeader.getY() + 2, 260, 48);
     if (logoBezelSprite.isValid()) {
         g.drawImage(Roots96Ui::extractStripFrame(logoBezelSprite, 0), logoRect.toFloat(),
                     juce::RectanglePlacement::stretchToFit);
     }
     if (logoSprite.isValid()) {
-        g.drawImage(Roots96Ui::extractStripFrame(logoSprite, 0), logoRect.reduced(6).toFloat(),
+        g.drawImage(Roots96Ui::extractStripFrame(logoSprite, 0), logoRect.reduced(8).toFloat(),
                     juce::RectanglePlacement::centred);
     }
 
+    const juce::Rectangle<int> statusRect(outer.getRight() - 230, topHeader.getY() + 4, 224, 44);
     if (statusFrameSprite.isValid()) {
-        const juce::Rectangle<int> statusRect(getWidth() - 250, topHeader.getY() + 10, 224, 44);
         g.drawImage(statusFrameSprite, statusRect.toFloat(), juce::RectanglePlacement::stretchToFit);
     }
+    g.setColour(juce::Colour(0xfff2d0a4));
+    g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+    const bool powerOn = (!toggles.empty() && toggles[0].button) ? toggles[0].button->getToggleState() : true;
+    g.drawText(powerOn ? "ROOTS-96 // ACTIVE" : "ROOTS-96 // BYPASS",
+               statusRect.reduced(10, 0), juce::Justification::centred);
 
+    // Разделитель
     if (dividerStripSprite.isValid()) {
-        const juce::Rectangle<int> divRect(controlsArea.getX() + 8, selectorsRow.getBottom() + 3,
-                                           controlsArea.getWidth() - 16, 8);
+        const juce::Rectangle<int> divRect(outer.getX() + 6, selectorsRow.getBottom() + 5,
+                                           outer.getWidth() - 12, 8);
         g.drawImage(Roots96Ui::extractStripFrame(dividerStripSprite, 0), divRect.toFloat(),
                     juce::RectanglePlacement::stretchToFit);
     }
 
+    // Рамка BOOST — рисуем полупрозрачно и только как контур вокруг группы (не глушим цифры)
     if (boostFrameSprite.isValid() && knobs.size() >= 22) {
-        const auto boostBox = knobs[19].bounds.getUnion(knobs[21].bounds).expanded(10, 24);
+        const auto boostBox = knobs[19].bounds.getUnion(knobs[21].bounds).expanded(8, 22);
+        juce::Graphics::ScopedSaveState state(g);
+        g.setOpacity(0.28f);
         g.drawImage(boostFrameSprite, boostBox.toFloat(), juce::RectanglePlacement::stretchToFit);
     }
-    if (atkFrameSprite.isValid() && choices.size() >= 4) {
-        const auto atkBox = choices[3].bounds.expanded(8, 22);
-        g.drawImage(atkFrameSprite, atkBox.toFloat(), juce::RectanglePlacement::stretchToFit);
-    }
-    if (meterFrameSprite.isValid()) {
-        const auto meterBox = juce::Rectangle<int>(getWidth() - 150, topHeader.getY() + 14, 110, 36);
-        g.drawImage(Roots96Ui::extractStripFrame(meterFrameSprite, 0), meterBox.toFloat(),
-                    juce::RectanglePlacement::stretchToFit);
-    }
 
+    // Винты по углам
     if (screwStripSprite.isValid()) {
         const int s = 14;
         const juce::Point<int> corners[4] {
-            { 8, 8 },
-            { getWidth() - s - 8, 8 },
-            { 8, getHeight() - s - 8 },
-            { getWidth() - s - 8, getHeight() - s - 8 }
+            { 6, 6 },
+            { getWidth() - s - 6, 6 },
+            { 6, getHeight() - s - 6 },
+            { getWidth() - s - 6, getHeight() - s - 6 }
         };
         for (int i = 0; i < 4; ++i) {
             const auto frame = Roots96Ui::extractStripFrame(screwStripSprite, i);
@@ -290,8 +299,8 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         }
     }
 
+    // LED у POWER
     if (ledStripSprite.isValid() && !toggles.empty() && toggles[0].button != nullptr) {
-        const bool powerOn = toggles[0].button->getToggleState();
         const auto tBounds = toggles[0].bounds;
         const juce::Rectangle<float> ledRect(static_cast<float>(tBounds.getX() - 18),
                                              static_cast<float>(tBounds.getCentreY() - 6),
@@ -304,10 +313,11 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                     juce::RectanglePlacement::centred);
     }
 
-    g.setColour(juce::Colour(0xffd6d9e0));
-    g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+    // Подписи к селекторам
+    g.setColour(juce::Colour(0xffeae6df));
+    g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
     for (const auto& c : choices) {
-        const auto labelArea = c.bounds.withY(c.bounds.getY() - 18).withHeight(16);
+        const auto labelArea = c.bounds.withY(c.bounds.getY() - 20).withHeight(17);
         if (badgeStripSprite.isValid()) {
             g.drawImage(Roots96Ui::extractStripFrame(badgeStripSprite, 0), labelArea.toFloat(),
                         juce::RectanglePlacement::stretchToFit);
@@ -315,65 +325,64 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         g.drawText(c.label, labelArea, juce::Justification::centred);
     }
 
+    // Подписи к ручкам (строго над слотом, без наезда на предыдущий ряд)
     for (const auto& k : knobs) {
-        const auto labelArea = k.bounds.withY(k.bounds.getY() - 18).withHeight(16);
+        const auto labelArea = k.bounds.withY(k.bounds.getY() - 20).withHeight(17);
         g.drawText(k.label, labelArea, juce::Justification::centred);
     }
 }
 
 void Roots96AudioProcessorEditor::resized() {
-    auto area = getLocalBounds().reduced(24);
-    auto topBar = area.removeFromTop(64);
-    juce::ignoreUnused(topBar);
+    auto outer = getLocalBounds().reduced(18);
+    auto topHeader = outer.removeFromTop(56);
+    juce::ignoreUnused(topHeader);
 
-    auto controlsRow = area.removeFromTop(68);
-    auto toggleArea = controlsRow.removeFromLeft(juce::jmin(180, controlsRow.getWidth() / 4));
+    outer.removeFromTop(8);
+    auto selectorsRow = outer.removeFromTop(74);
 
+    // POWER слева, селекторы равномерно рядом
+    auto toggleArea = selectorsRow.removeFromLeft(132);
     if (!toggles.empty()) {
-        const int colW = toggleArea.getWidth() / static_cast<int>(toggles.size());
-        for (size_t i = 0; i < toggles.size(); ++i) {
-            auto rect = juce::Rectangle<int>(
-                toggleArea.getX() + static_cast<int>(i) * colW + 4,
-                toggleArea.getY() + 18,
-                juce::jmax(72, colW - 8),
-                36);
-            toggles[i].bounds = rect;
-            if (toggles[i].button)
-                toggles[i].button->setBounds(rect);
-        }
+        const auto rect = toggleArea.reduced(6, 18);
+        toggles[0].bounds = rect;
+        if (toggles[0].button)
+            toggles[0].button->setBounds(rect);
     }
 
     if (!choices.empty()) {
-        const int colW = controlsRow.getWidth() / static_cast<int>(choices.size());
+        const int colW = selectorsRow.getWidth() / static_cast<int>(choices.size());
         for (size_t i = 0; i < choices.size(); ++i) {
-            auto slotRect = juce::Rectangle<int>(
-                controlsRow.getX() + static_cast<int>(i) * colW + 6,
-                controlsRow.getY() + 20,
-                juce::jmax(60, colW - 12),
-                32);
+            const auto slotRect = juce::Rectangle<int>(
+                selectorsRow.getX() + static_cast<int>(i) * colW + 6,
+                selectorsRow.getY() + 26,
+                juce::jmax(76, colW - 12),
+                34);
             choices[i].bounds = slotRect;
             if (choices[i].combo)
                 choices[i].combo->setBounds(slotRect);
         }
     }
 
-    area.removeFromTop(14);
+    outer.removeFromTop(18);
 
     if (!knobs.empty()) {
-        const int cols = juce::jmax(4, area.getWidth() / 118);
+        const int cols = 9; // аккуратная сетка под 28 ручек (3x9 + 1 или подстрой под свои ручки)
         const int rows = static_cast<int>((knobs.size() + static_cast<size_t>(cols) - 1) /
                                           static_cast<size_t>(cols));
-        const int cellW = area.getWidth() / cols;
-        const int cellH = juce::jmax(92, area.getHeight() / juce::jmax(1, rows));
+        const int cellW = outer.getWidth() / cols;
+        const int cellH = juce::jmax(132, outer.getHeight() / juce::jmax(1, rows));
 
         for (size_t i = 0; i < knobs.size(); ++i) {
             const int r = static_cast<int>(i) / cols;
             const int c = static_cast<int>(i) % cols;
-            auto slotRect = juce::Rectangle<int>(
-                area.getX() + c * cellW + 6,
-                area.getY() + r * cellH + 20,
-                juce::jmax(68, cellW - 12),
-                juce::jmax(68, cellH - 24));
+
+            // Оставляем 22px сверху под label и 20px снизу под текст значения
+            const int slotX = outer.getX() + c * cellW + 4;
+            const int slotY = outer.getY() + r * cellH + 22;
+            const int slotW = juce::jmax(64, cellW - 8);
+            const int slotH = juce::jmax(88, cellH - 36);
+
+            const juce::Rectangle<int> slotRect(slotX, slotY, slotW, slotH);
             knobs[i].bounds = slotRect;
             if (knobs[i].slider)
                 knobs[i].slider->setBounds(slotRect);
