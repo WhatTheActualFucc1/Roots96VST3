@@ -27,25 +27,21 @@ juce::String u8(const char* s) {
 
 const std::array<Roots96AudioProcessorEditor::FactoryPreset, 4>& getFactoryPresets() {
     static const std::array<Roots96AudioProcessorEditor::FactoryPreset, 4> presets {{
-        // 1. Groove
         { "Groove", 0, 1, 0, 2, 0, 0, 0,
           5.0f, 6.5f, 5.5f, 6.5f, 7.2f, 5.8f, 5.2f, 6.0f, 6.2f, 4.5f, 5.0f, 5.5f,
           6.2f, 5.5f, 5.8f, 5.2f, 4.8f, 4.0f, 3.0f,
           4.5f, 5.0f, 5.5f, 5.0f, 5.5f, 3.0f, 3.5f, 2.0f },
 
-        // 2. Wah Lead
         { "Wah Lead", 0, 1, 1, 3, 1, 0, 0,
           5.4f, 7.2f, 5.8f, 6.8f, 6.2f, 7.0f, 5.8f, 6.6f, 6.0f, 4.2f, 6.5f, 5.8f,
           5.4f, 6.4f, 6.8f, 6.0f, 4.5f, 3.8f, 2.5f,
           5.5f, 5.8f, 6.2f, 8.0f, 7.5f, 7.2f, 3.0f, 2.5f },
 
-        // 3. Drop Octave
         { "Drop Octave", 1, 1, 0, 4, 0, 1, 0,
           5.8f, 8.0f, 4.5f, 8.2f, 8.4f, 6.8f, 7.4f, 7.5f, 7.2f, 5.2f, 5.8f, 5.5f,
           7.0f, 5.0f, 6.0f, 6.0f, 5.8f, 5.0f, 2.2f,
           6.5f, 6.0f, 5.8f, 5.0f, 6.0f, 2.0f, 6.5f, 6.0f },
 
-        // 4. Initial
         { "Initial", 0, 0, 0, 0, 0, 0, 0,
           5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f,
           5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 3.0f, 2.5f,
@@ -62,8 +58,19 @@ Roots96AudioProcessorEditor::Roots96AudioProcessorEditor(Roots96AudioProcessor& 
     loadSprites();
     configureTooltips();
 
+    // Прячем нативные ComboBox/ToggleButton в полосе эффектов — рисуем их как единую JSFX-панель
+    // и переключаем параметры по клику в resized()/mouseDown.
+    for (auto& t : toggles) {
+        if (t.button)
+            t.button->setVisible(false);
+    }
+    for (auto& c : choices) {
+        if (c.combo)
+            c.combo->setVisible(false);
+    }
+
     setResizable(true, true);
-    setResizeLimits(980, 560, 2100, 1200);
+    setResizeLimits(1024, 580, 2100, 1200);
     setSize(1360, 740);
 
     startTimerHz(20);
@@ -96,12 +103,13 @@ void Roots96AudioProcessorEditor::buildPresetBar() {
         presetBox.addItem(presets[i].name, static_cast<int>(i + 1));
     }
     presetBox.setSelectedId(1, juce::dontSendNotification);
-    presetBox.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff131418));
-    presetBox.setColour(juce::ComboBox::textColourId, juce::Colour(0xfff7efe0));
+    presetBox.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff101114));
+    presetBox.setColour(juce::ComboBox::textColourId, juce::Colour(0xfff5ebd6));
     presetBox.setColour(juce::ComboBox::outlineColourId, juce::Colour(0x88d7b36a));
-    presetBox.setTooltip(u8("JSFX пресеты: Groove, Wah Lead, Drop Octave, Initial"));
+    presetBox.setTooltip(u8("Пресеты: Groove, Wah Lead, Drop Octave, Initial"));
     addAndMakeVisible(presetBox);
 
+    applyPresetButton.setButtonText("LOAD");
     applyPresetButton.setTooltip(u8("Загрузить выбранный пресет"));
     applyPresetButton.onClick = [this]() {
         const int id = presetBox.getSelectedId();
@@ -255,19 +263,9 @@ void Roots96AudioProcessorEditor::loadSprites() {
                     k.slider->setLookAndFeel(spriteLookAndFeel.get());
             }
         }
-
         if (toggleSprite.isValid()) {
             presetBox.setLookAndFeel(spriteLookAndFeel.get());
             applyPresetButton.setLookAndFeel(spriteLookAndFeel.get());
-
-            for (auto& c : choices) {
-                if (c.combo)
-                    c.combo->setLookAndFeel(spriteLookAndFeel.get());
-            }
-            for (auto& t : toggles) {
-                if (t.button)
-                    t.button->setLookAndFeel(spriteLookAndFeel.get());
-            }
         }
     }
 }
@@ -278,13 +276,7 @@ void Roots96AudioProcessorEditor::addToggle(const char* paramId, const char* lab
     slot.label = label;
 
     slot.button = std::make_unique<juce::ToggleButton>(label);
-    slot.button->setColour(juce::ToggleButton::textColourId, juce::Colour(0xfff2ece1));
-    slot.button->setColour(juce::ToggleButton::tickColourId, juce::Colour(0xffe0b84c));
-
-    if (spriteLookAndFeel && toggleSprite.isValid())
-        slot.button->setLookAndFeel(spriteLookAndFeel.get());
-
-    addAndMakeVisible(*slot.button);
+    addChildComponent(*slot.button);
     slot.attachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
         audioProcessor.apvts, paramId, *slot.button);
 
@@ -323,11 +315,7 @@ void Roots96AudioProcessorEditor::buildControls() {
                 audioProcessor.apvts.getParameter(paramId))) {
             slot.combo->addItemList(param->choices, 1);
         }
-        slot.combo->setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff131418));
-        slot.combo->setColour(juce::ComboBox::textColourId, juce::Colour(0xfff2ece1));
-        slot.combo->setColour(juce::ComboBox::outlineColourId, juce::Colour(0x55d7b36a));
-
-        addAndMakeVisible(*slot.combo);
+        addChildComponent(*slot.combo);
         slot.attachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
             audioProcessor.apvts, paramId, *slot.combo);
 
@@ -418,14 +406,6 @@ void Roots96AudioProcessorEditor::configureTooltips() {
         return fallback;
     };
 
-    for (auto& t : toggles) {
-        if (t.button)
-            t.button->setTooltip(t.label + ": " + tipForParam(t.paramId, t.label));
-    }
-    for (auto& c : choices) {
-        if (c.combo)
-            c.combo->setTooltip(c.label + ": " + tipForParam(c.paramId, c.label));
-    }
     for (auto& k : knobs) {
         if (k.slider) {
             const auto range = k.slider->getRange();
@@ -441,16 +421,16 @@ void Roots96AudioProcessorEditor::drawVentSlots(juce::Graphics& g,
                                                  juce::Colour tint) const {
     const int slotW = 4;
     const int gap = 7;
-    const int padY = 14;
-    const int h = juce::jmax(10, area.getHeight() - padY * 2);
+    const int padY = 12;
+    const int h = juce::jmax(12, area.getHeight() - padY * 2);
     const int y = area.getY() + padY;
 
-    int x = area.getX() + 10;
-    while (x + slotW <= area.getRight() - 10) {
-        g.setColour(juce::Colour(0xaa090a0d));
+    int x = area.getX() + 12;
+    while (x + slotW <= area.getRight() - 12) {
+        g.setColour(juce::Colour(0xbf08090c));
         g.fillRoundedRectangle(static_cast<float>(x), static_cast<float>(y),
                                static_cast<float>(slotW), static_cast<float>(h), 1.5f);
-        g.setColour(tint.withAlpha(0.22f));
+        g.setColour(tint.withAlpha(0.24f));
         g.drawVerticalLine(x + slotW, static_cast<float>(y + 2), static_cast<float>(y + h - 2));
         x += slotW + gap;
     }
@@ -494,30 +474,35 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     const juce::Colour chanColour = powerOn ? getChannelColour(channelIndex, channelName)
                                             : juce::Colour(0xff6b707a);
 
+    // 1. Единый лицевой шильдик «головы» во всю ширину (как на референсе)
     if (!headBannerRect.isEmpty()) {
         if (plateBgSprite.isValid()) {
             juce::Graphics::ScopedSaveState s(g);
-            g.setOpacity(0.92f);
+            g.setOpacity(0.95f);
             g.drawImage(plateBgSprite, headBannerRect.toFloat(), juce::RectanglePlacement::stretchToFit);
         }
-
         if (rageMode) {
-            g.setColour(juce::Colour(0xc8090a0d));
+            g.setColour(juce::Colour(0xd0090a0d));
             g.fillRect(headBannerRect);
         }
-
-        g.setColour(juce::Colour(0x88000000));
+        g.setColour(juce::Colour(0xaa000000));
         g.drawRect(headBannerRect.toFloat(), 1.5f);
+
+        const auto chassis = headBannerRect.reduced(18, 22);
+        g.setColour(juce::Colour(0xe80d0e11));
+        g.fillRoundedRectangle(chassis.toFloat(), 4.0f);
+        g.setColour(juce::Colour(0x66d7b36a));
+        g.drawRoundedRectangle(chassis.toFloat(), 4.0f, 1.2f);
 
         if (!headBadgeRect.isEmpty()) {
             const auto leftVents = juce::Rectangle<int>(
-                headBannerRect.getX() + 14, headBadgeRect.getY() + 8,
-                juce::jmax(0, headBadgeRect.getX() - headBannerRect.getX() - 26),
-                headBadgeRect.getHeight() - 16);
+                chassis.getX() + 6, chassis.getY() + 6,
+                juce::jmax(0, headBadgeRect.getX() - chassis.getX() - 14),
+                chassis.getHeight() - 12);
             const auto rightVents = juce::Rectangle<int>(
-                headBadgeRect.getRight() + 12, headBadgeRect.getY() + 8,
-                juce::jmax(0, headBannerRect.getRight() - headBadgeRect.getRight() - 26),
-                headBadgeRect.getHeight() - 16);
+                headBadgeRect.getRight() + 8, chassis.getY() + 6,
+                juce::jmax(0, chassis.getRight() - headBadgeRect.getRight() - 14),
+                chassis.getHeight() - 12);
 
             if (!leftVents.isEmpty())
                 drawVentSlots(g, leftVents, chanColour);
@@ -525,89 +510,113 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                 drawVentSlots(g, rightVents, chanColour);
 
             if (powerOn) {
-                juce::Graphics::ScopedSaveState s(g);
-                if (glowStripSprite.isValid()) {
-                    g.setOpacity(0.45f);
-                    g.drawImage(Roots96Ui::extractStripFrame(glowStripSprite, 0),
-                                headBadgeRect.toFloat().expanded(28.0f, 16.0f),
-                                juce::RectanglePlacement::stretchToFit);
-                }
-                juce::ColourGradient halo(chanColour.withAlpha(0.32f),
+                juce::ColourGradient halo(chanColour.withAlpha(0.26f),
                                           headBadgeRect.toFloat().getCentreX(),
                                           headBadgeRect.toFloat().getCentreY(),
                                           juce::Colours::transparentBlack,
                                           headBadgeRect.toFloat().getCentreX(),
-                                          headBadgeRect.toFloat().getBottom() + 30.0f,
+                                          headBadgeRect.toFloat().getBottom() + 26.0f,
                                           true);
                 g.setGradientFill(halo);
-                g.fillRoundedRectangle(headBadgeRect.toFloat().expanded(18.0f, 10.0f), 10.0f);
+                g.fillRoundedRectangle(headBadgeRect.toFloat().expanded(14.0f, 8.0f), 8.0f);
             }
 
-            if (logoBezelSprite.isValid()) {
-                g.drawImage(Roots96Ui::extractStripFrame(logoBezelSprite, 0),
-                            headBadgeRect.toFloat(), juce::RectanglePlacement::stretchToFit);
-            } else {
-                g.setColour(juce::Colour(0xf0101114));
-                g.fillRoundedRectangle(headBadgeRect.toFloat(), 4.0f);
-            }
+            g.setColour(juce::Colour(0xf8111215));
+            g.fillRoundedRectangle(headBadgeRect.toFloat(), 3.0f);
+            g.setColour(chanColour.withAlpha(0.92f));
+            g.drawRoundedRectangle(headBadgeRect.toFloat().reduced(0.8f), 3.0f, 1.4f);
 
-            g.setColour(chanColour.withAlpha(0.95f));
-            g.drawRoundedRectangle(headBadgeRect.toFloat().reduced(1.0f), 4.0f, 1.5f);
-
-            g.setFont(Roots96Ui::makePanelFont(11.5f, true));
+            g.setFont(Roots96Ui::makePanelFont(10.5f, true));
             g.drawText("CUSTOM SHOP // " + channelName.toUpperCase(),
-                       headBadgeRect.getX(), headBadgeRect.getY() + 10,
-                       headBadgeRect.getWidth(), 16, juce::Justification::centred);
+                       headBadgeRect.getX(), headBadgeRect.getY() + 8,
+                       headBadgeRect.getWidth(), 15, juce::Justification::centred);
 
             g.setColour(juce::Colour(0xfff7efe0));
-            g.setFont(Roots96Ui::makePanelFont(29.0f, true));
+            g.setFont(Roots96Ui::makePanelFont(28.0f, true));
             g.drawText("ROOTS-96",
-                       headBadgeRect.getX(), headBadgeRect.getY() + 28,
-                       headBadgeRect.getWidth(), 38, juce::Justification::centred);
+                       headBadgeRect.getX(), headBadgeRect.getY() + 24,
+                       headBadgeRect.getWidth(), 36, juce::Justification::centred);
 
-            const auto ledStrip = headBadgeRect.toFloat().removeFromBottom(4.0f).reduced(12.0f, 0.0f);
+            const auto ledStrip = headBadgeRect.toFloat().removeFromBottom(3.0f).reduced(10.0f, 0.0f);
             g.setColour(chanColour);
-            g.fillRoundedRectangle(ledStrip, 2.0f);
+            g.fillRoundedRectangle(ledStrip, 1.5f);
         }
 
-        const auto presetLabelRect = juce::Rectangle<int>(
-            headBannerRect.getRight() - 236, headBannerRect.getY() + 10, 220, 16);
-        g.setColour(rageMode ? juce::Colour(0xfff7efe0) : juce::Colour(0xff141519));
-        g.setFont(Roots96Ui::makePanelFont(10.0f, true));
-        g.drawText("PRESETS", presetLabelRect, juce::Justification::centredLeft);
+        // Компактная плашка пресетов в правом верхнем углу решётки
+        g.setColour(rageMode ? juce::Colour(0xffe6dfd0) : juce::Colour(0xfff5ebd6));
+        g.setFont(Roots96Ui::makePanelFont(9.5f, true));
+        g.drawText("PRESET", presetBox.getX(), presetBox.getY() - 15, 90, 14, juce::Justification::centredLeft);
     }
 
-    // Единая металлическая планка эффектов в стиле JSFX
+    // 2. Единая металлическая панель эффектов в стиле JSFX (кнопки/индикаторы, без выпадающих квадратов)
     if (!stripBarRect.isEmpty()) {
-        g.setColour(juce::Colour(0xf00e0f12));
+        g.setColour(juce::Colour(0xf60b0c0f));
         g.fillRect(stripBarRect);
-        g.setColour(chanColour.withAlpha(0.55f));
+        g.setColour(juce::Colour(0x66d7b36a));
         g.drawRect(stripBarRect.toFloat(), 1.0f);
 
-        // Тонкие вертикальные разделители между блоками внутри планки
-        for (size_t i = 1; i < choices.size(); ++i) {
-            const float x = static_cast<float>(choices[i].bounds.getX() - 4);
-            g.setColour(juce::Colour(0x28ffffff));
-            g.drawVerticalLine(static_cast<int>(x),
-                               static_cast<float>(stripBarRect.getY() + 8),
-                               static_cast<float>(stripBarRect.getBottom() - 8));
+        // Брэнд слева
+        g.setColour(juce::Colour(0xfff5ebd6));
+        g.setFont(Roots96Ui::makePanelFont(12.0f, true));
+        g.drawText("ROOTS-96", stripBarRect.getX() + 14, stripBarRect.getY() + 7, 110, 18,
+                   juce::Justification::centredLeft);
+        g.setColour(juce::Colour(0xff9c9587));
+        g.setFont(Roots96Ui::makePanelFont(8.5f));
+        g.drawText("CUSTOM AMPLIFIER PLATFORM", stripBarRect.getX() + 14, stripBarRect.getY() + 24, 150, 14,
+                   juce::Justification::centredLeft);
+
+        // PWR + LED
+        if (!toggles.empty()) {
+            const auto r = toggles[0].bounds.toFloat();
+            const juce::Rectangle<float> dot(r.getX() - 14.0f, r.getCentreY() - 4.0f, 8.0f, 8.0f);
+            g.setColour(powerOn ? chanColour : juce::Colour(0xff3a3d45));
+            g.fillEllipse(dot);
+
+            g.setColour(powerOn ? juce::Colour(0xff2c2416) : juce::Colour(0xff141519));
+            g.fillRoundedRectangle(r, 2.0f);
+            g.setColour(powerOn ? chanColour : juce::Colour(0x55d7b36a));
+            g.drawRoundedRectangle(r.reduced(0.6f), 2.0f, 1.0f);
+            g.setColour(powerOn ? chanColour : juce::Colour(0xffe6dfd0));
+            g.setFont(Roots96Ui::makePanelFont(10.0f, true));
+            g.drawText("PWR", r, juce::Justification::centred);
+        }
+
+        // Кнопки-переключатели режимов (как в JSFX)
+        for (const auto& c : choices) {
+            if (c.combo == nullptr)
+                continue;
+            const auto r = c.bounds.toFloat();
+            const int idx = c.combo->getSelectedItemIndex();
+            const bool active = idx > 0;
+            const juce::String valText = c.combo->getText().toUpperCase();
+
+            g.setColour(active ? juce::Colour(0xff282115) : juce::Colour(0xff141519));
+            g.fillRoundedRectangle(r, 2.0f);
+            g.setColour(active ? chanColour.withAlpha(0.9f) : juce::Colour(0x44d7b36a));
+            g.drawRoundedRectangle(r.reduced(0.6f), 2.0f, 1.0f);
+
+            g.setColour(active ? chanColour : juce::Colour(0xffd6cec0));
+            g.setFont(Roots96Ui::makePanelFont(9.5f, true));
+            g.drawFittedText(c.label + ": " + valText, r.reduced(4.0f, 1.0f).toNearestInt(),
+                             juce::Justification::centred, 1);
         }
     }
 
+    // 3. Две тёмные секции ручек
     auto drawSection = [&](const juce::Rectangle<int>& rect, const juce::String& title) {
         if (rect.isEmpty())
             return;
 
         if (plateDarkBgSprite.isValid()) {
             juce::Graphics::ScopedSaveState s(g);
-            g.setOpacity(0.94f);
+            g.setOpacity(0.95f);
             g.drawImage(plateDarkBgSprite, rect.toFloat(), juce::RectanglePlacement::stretchToFit);
         } else {
-            g.setColour(juce::Colour(0xe60d0e11));
+            g.setColour(juce::Colour(0xe80c0d10));
             g.fillRect(rect);
         }
 
-        g.setColour(juce::Colour(0x66d7b36a));
+        g.setColour(juce::Colour(0x55d7b36a));
         g.drawRect(rect.toFloat(), 1.0f);
 
         g.setColour(chanColour.withAlpha(0.9f));
@@ -627,12 +636,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     drawSection(preampSectionRect, "01 // PREAMP & VOICING");
     drawSection(dynamicsSectionRect, "02 // DYNAMICS, AUTO-WAH & DYNAMIC PITCH");
 
-    if (knobs.size() >= 22) {
-        const auto boostBox = knobs[19].bounds.getUnion(knobs[21].bounds).expanded(6, 20).toFloat();
-        g.setColour(chanColour.withAlpha(0.55f));
-        g.drawRoundedRectangle(boostBox, 4.0f, 1.0f);
-    }
-
     if (screwStripSprite.isValid()) {
         const int s = 12;
         const juce::Point<int> corners[4] {
@@ -650,36 +653,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         }
     }
 
-    if (!toggles.empty() && toggles[0].button != nullptr) {
-        const auto tBounds = toggles[0].bounds;
-        const juce::Rectangle<float> ledRect(static_cast<float>(tBounds.getX() - 16),
-                                             static_cast<float>(tBounds.getCentreY() - 5),
-                                             10.0f, 10.0f);
-        if (powerOn) {
-            juce::ColourGradient glow(chanColour.withAlpha(0.8f),
-                                      ledRect.getCentreX(), ledRect.getCentreY(),
-                                      juce::Colours::transparentBlack,
-                                      ledRect.getCentreX(), ledRect.getCentreY() + 18.0f,
-                                      true);
-            g.setGradientFill(glow);
-            g.fillEllipse(ledRect.expanded(11.0f));
-        }
-
-        if (ledStripSprite.isValid()) {
-            g.drawImage(Roots96Ui::extractStripFrame(ledStripSprite, powerOn ? 1 : 0), ledRect,
-                        juce::RectanglePlacement::centred);
-        }
-        g.setColour(powerOn ? chanColour : juce::Colour(0xff3a3c42));
-        g.fillEllipse(ledRect.reduced(1.5f));
-    }
-
-    g.setFont(Roots96Ui::makePanelFont(10.0f, true));
-    for (const auto& c : choices) {
-        const auto lbl = c.bounds.withY(c.bounds.getY() - 15).withHeight(13);
-        g.setColour(juce::Colour(0xffd7c8a8));
-        g.drawFittedText(c.label, lbl, juce::Justification::centred, 1);
-    }
-
     g.setFont(Roots96Ui::makePanelFont(9.5f, true));
     for (const auto& k : knobs) {
         const auto lbl = k.bounds.withY(k.bounds.getY() - 15).withHeight(14);
@@ -691,46 +664,44 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
 void Roots96AudioProcessorEditor::resized() {
     auto area = getLocalBounds().reduced(14);
 
-    const int bannerH = juce::jlimit(150, 260, area.getHeight() / 3);
+    const int bannerH = juce::jlimit(155, 250, area.getHeight() / 3);
     headBannerRect = area.removeFromTop(bannerH);
 
-    const int badgeW = juce::jmin(420, headBannerRect.getWidth() / 2);
-    const int badgeH = juce::jmin(84, headBannerRect.getHeight() - 36);
+    const int badgeW = juce::jmin(440, headBannerRect.getWidth() / 2);
+    const int badgeH = juce::jmin(84, headBannerRect.getHeight() - 46);
     headBadgeRect = juce::Rectangle<int>(
         headBannerRect.getCentreX() - badgeW / 2,
         headBannerRect.getCentreY() - badgeH / 2,
         badgeW, badgeH);
 
-    const int presetBarW = 220;
-    const int presetBarX = headBannerRect.getRight() - presetBarW - 16;
-    const int presetBarY = headBannerRect.getY() + 28;
-    presetBox.setBounds(presetBarX, presetBarY, presetBarW - 62, 30);
-    applyPresetButton.setBounds(presetBarX + presetBarW - 56, presetBarY, 56, 30);
+    const int presetW = 196;
+    const int presetX = headBannerRect.getRight() - presetW - 26;
+    const int presetY = headBannerRect.getY() + 34;
+    presetBox.setBounds(presetX, presetY, presetW - 58, 26);
+    applyPresetButton.setBounds(presetX + presetW - 52, presetY, 52, 26);
 
-    area.removeFromTop(8);
+    area.removeFromTop(6);
 
-    stripBarRect = area.removeFromTop(54);
-    auto stripInner = stripBarRect.reduced(10, 5);
+    stripBarRect = area.removeFromTop(46);
+    auto stripInner = stripBarRect.reduced(12, 8);
+    stripInner.removeFromLeft(168); // место под логотип ROOTS-96
 
-    if (!toggles.empty() && toggles[0].button) {
-        auto pwrRect = stripInner.removeFromLeft(90).reduced(2, 6);
+    if (!toggles.empty()) {
+        const auto pwrRect = stripInner.removeFromLeft(66).withTrimmedLeft(14);
         toggles[0].bounds = pwrRect;
-        toggles[0].button->setBounds(pwrRect);
     }
 
-    stripInner.removeFromLeft(8);
+    stripInner.removeFromLeft(10);
 
     if (!choices.empty()) {
         const int colW = stripInner.getWidth() / static_cast<int>(choices.size());
         for (size_t i = 0; i < choices.size(); ++i) {
             const auto r = juce::Rectangle<int>(
-                stripInner.getX() + static_cast<int>(i) * colW + 4,
-                stripInner.getY() + 16,
-                juce::jmax(56, colW - 8),
-                juce::jmax(22, stripInner.getHeight() - 18));
+                stripInner.getX() + static_cast<int>(i) * colW + 3,
+                stripInner.getY(),
+                juce::jmax(64, colW - 6),
+                stripInner.getHeight());
             choices[i].bounds = r;
-            if (choices[i].combo)
-                choices[i].combo->setBounds(r);
         }
     }
 
