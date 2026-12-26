@@ -19,7 +19,8 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return JucePlugin_Name; }
+    const juce::String getName() const override { return "ROOTS-96 V6.7"; }
+
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -40,28 +41,27 @@ public:
     juce::String getCurrentIrName() const;
     juce::File getCurrentIrFile() const;
 
+    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     juce::AudioProcessorValueTreeState apvts;
 
 private:
-    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    void updateIrFilters();
+    void applyIrStage(juce::AudioBuffer<float>& buffer);
+
+    double currentSampleRate = 44100.0;
+    juce::uint32 currentBlockSize = 512;
 
     juce::dsp::Convolution irConvolution;
     juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>,
                                    juce::dsp::IIR::Coefficients<float>> irHpf;
     juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>,
                                    juce::dsp::IIR::Coefficients<float>> irLpf;
-
     juce::AudioBuffer<float> irDryBuffer;
-    double currentSampleRate = 44100.0;
-    juce::uint32 currentBlockSize = 512;
 
     mutable juce::CriticalSection irLock;
     juce::File currentIrFile;
     juce::String currentIrName { "No IR loaded" };
     std::atomic<bool> irLoaded { false };
-
-    void updateIrFilters();
-    void applyIrStage(juce::AudioBuffer<float>& buffer);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Roots96AudioProcessor)
 };
