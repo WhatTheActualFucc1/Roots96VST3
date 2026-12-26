@@ -4,10 +4,14 @@
 #include <juce_dsp/juce_dsp.h>
 #include <atomic>
 #include <array>
+#include <cstdint>
 #include <memory>
 
 class Roots96AudioProcessor : public juce::AudioProcessor {
 public:
+    static constexpr int kTunerRingSize = 16384;
+    static constexpr int kTunerRingMask = kTunerRingSize - 1;
+
     Roots96AudioProcessor();
     ~Roots96AudioProcessor() override = default;
 
@@ -41,6 +45,9 @@ public:
     bool hasImpulseResponse() const noexcept { return irLoaded.load(); }
     juce::String getCurrentIrName() const;
     juce::File getCurrentIrFile() const;
+
+    double getSampleRateForUi() const noexcept { return currentSampleRate; }
+    void copyTunerSamples(float* dest, int numSamples) const noexcept;
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     juce::AudioProcessorValueTreeState apvts;
@@ -83,14 +90,51 @@ private:
         float psPhase = 0.0f;
     };
 
+    struct ChaosState {
+        static constexpr int kBufLen = 16384;
+        static constexpr int kBufMask = kBufLen - 1;
+        std::array<float, kBufLen> bufL {};
+        std::array<float, kBufLen> bufR {};
+        int wrPos = 0;
+        float phL = 0.0f;
+        float phR = 0.0f;
+
+        float smPanic = 0.0f;
+        float smChaos = 0.0f;
+        float smWet = 1.0f;
+        float smGain = 1.0f;
+        float smEnable = 0.0f;
+
+        float curSemitones = 0.0f;
+        float octSmooth = 0.0f;
+
+        uint32_t rngState = 133742069u;
+        float chaosHold = 0.0f;
+        float chaosNext = 0.0f;
+        float chaosPhase = 0.0f;
+
+        float wobblePhaseL = 0.0f;
+        float wobblePhaseR = 0.37f;
+        float amPhase = 0.0f;
+
+        float apL = 0.0f;
+        float apR = 0.0f;
+    };
+
     void resetDspState();
     void updateIrFilters();
+    void applyChaosStage(juce::AudioBuffer<float>& buffer);
     void applyIrStage(juce::AudioBuffer<float>& buffer);
 
     double currentSampleRate = 48000.0;
     juce::uint32 currentBlockSize = 512;
 
     std::array<ChannelState, 2> chState;
+    ChaosState chaosState;
+
+    std::array<float, kTunerRingSize> tunerRing {};
+    std::atomic<int> tunerWritePos { 0 };
+
     float wahEnv = 0.0f;
     float psEnv = 0.0f;
     float gateEnv = 0.0f;
