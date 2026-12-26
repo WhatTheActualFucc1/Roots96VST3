@@ -41,9 +41,12 @@ inline juce::Image extractStripFrame(const juce::Image& strip, int frameIndex, i
 }
 
 inline juce::Font makePanelFont(float height, bool bold = false) {
-    // Используем шрифт с гарантированной кириллицей и чистым рендером в JUCE/MSVC
     return juce::Font(juce::FontOptions("Segoe UI", height,
                                         bold ? juce::Font::bold : juce::Font::plain));
+}
+
+inline juce::Font makeBadgeFont(float height) {
+    return juce::Font(juce::FontOptions("Impact", height, juce::Font::bold));
 }
 } // namespace Roots96Ui
 
@@ -93,7 +96,6 @@ public:
                     juce::RectanglePlacement::centred);
     }
 
-    // Чистая металлическая плашка в стиле JSFX без «двухцветных квадратов»
     void drawComboBox(juce::Graphics& g, int width, int height, bool isButtonDown,
                       int buttonX, int buttonY, int buttonW, int buttonH,
                       juce::ComboBox& box) override {
@@ -110,7 +112,6 @@ public:
         g.setColour(isOn ? accentColour.withAlpha(0.85f) : juce::Colour(0x44d7b36a));
         g.drawRoundedRectangle(dst.reduced(0.6f), 2.0f, 1.0f);
 
-        // Тонкий LED-индикатор состояния слева внутри плашки
         const juce::Rectangle<float> dot(6.0f, height * 0.5f - 3.0f, 6.0f, 6.0f);
         g.setColour(isOn ? accentColour : juce::Colour(0xff3a3d45));
         g.fillEllipse(dot);
@@ -206,6 +207,7 @@ public:
 
     void paint(juce::Graphics&) override;
     void resized() override;
+    void mouseDown(const juce::MouseEvent& event) override;
 
 private:
     struct KnobSlot {
