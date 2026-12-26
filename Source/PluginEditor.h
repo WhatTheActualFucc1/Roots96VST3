@@ -82,6 +82,9 @@ private:
                                   const juce::Colour& backgroundColour,
                                   bool shouldDrawButtonAsHighlighted,
                                   bool shouldDrawButtonAsDown) override;
+        void drawButtonText(juce::Graphics& g, juce::TextButton& button,
+                            bool shouldDrawButtonAsHighlighted,
+                            bool shouldDrawButtonAsDown) override;
 
     private:
         juce::Image knobStrip;
@@ -133,6 +136,7 @@ private:
 
     juce::Rectangle<int> headBannerRect;
     juce::Rectangle<int> headBadgeRect;
+    juce::Rectangle<int> presetPanelRect;
     juce::Rectangle<int> stripBarRect;
     juce::Rectangle<int> preampSectionRect;
     juce::Rectangle<int> dynamicsSectionRect;
