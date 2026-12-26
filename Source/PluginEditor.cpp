@@ -76,8 +76,8 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawRotarySlider(
         return;
     }
 
-    getLookAndFeel().drawRotarySlider(g, x, y, width, height, sliderPos,
-                                     rotaryStartAngle, rotaryEndAngle, slider);
+    slider.getLookAndFeel().drawRotarySlider(g, x, y, width, height, sliderPos,
+                                            rotaryStartAngle, rotaryEndAngle, slider);
     juce::ignoreUnused(accentColour);
 }
 
@@ -632,8 +632,9 @@ void Roots96AudioProcessorEditor::openIrFileDialog() {
         juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
         "*.wav");
 
-    const auto flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
-    irFileChooser->launchAsync(flags, [this](const juce::FileChooser& fc) {
+    const auto chooserFlags = juce::FileBrowserComponent::openMode
+                            | juce::FileBrowserComponent::canSelectFiles;
+    irFileChooser->launchAsync(chooserFlags, [this](const juce::FileChooser& fc) {
         const auto result = fc.getResult();
         if (result.existsAsFile()) {
             audioProcessor.loadImpulseResponse(result);
