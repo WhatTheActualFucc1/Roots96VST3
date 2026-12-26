@@ -665,28 +665,23 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                 g.fillRoundedRectangle(badgeFloat.expanded(14.0f, 7.0f), 9.0f);
             }
 
-            // Металлическая плашка шильдика с фаской и градиентом
             juce::ColourGradient plateGrad(juce::Colour(0xff1b1d22), badgeFloat.getX(), badgeFloat.getY(),
                                            juce::Colour(0xff0b0c0f), badgeFloat.getX(), badgeFloat.getBottom(), false);
             g.setGradientFill(plateGrad);
             g.fillRoundedRectangle(badgeFloat, 5.0f);
 
-            // Внутренний скос
             g.setColour(juce::Colour(0x22ffffff));
             g.drawRoundedRectangle(badgeFloat.reduced(1.5f), 4.2f, 1.0f);
 
-            // Внешняя рамка в цвет канала
             g.setColour(chanColour.withAlpha(0.88f));
             g.drawRoundedRectangle(badgeFloat.reduced(0.6f), 5.0f, 1.3f);
 
-            // Верхняя плашка серии
             g.setColour(chanColour.withAlpha(0.95f));
             g.setFont(Roots96Ui::makePanelFont(10.0f, true));
             g.drawText("CUSTOM SHOP  //  " + channelName.toUpperCase(),
                        headBadgeRect.getX() + 14, headBadgeRect.getY() + 8,
                        headBadgeRect.getWidth() - 28, 14, juce::Justification::centred);
 
-            // Тонкая разделительная линия
             g.setColour(juce::Colour(0x22ffffff));
             g.drawHorizontalLine(headBadgeRect.getY() + 24,
                                  static_cast<float>(headBadgeRect.getX() + 26),
@@ -707,7 +702,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             juce::Path titlePath;
             glyphs.createPath(titlePath);
 
-            // Объёмная тень и чистый металл логотипа
             g.setColour(juce::Colour(0xf0000000));
             g.fillPath(titlePath, juce::AffineTransform::translation(0.0f, 2.5f));
             g.setColour(juce::Colour(0xfffff7e8));
@@ -715,7 +709,8 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             g.setColour(chanColour.withAlpha(0.32f));
             g.strokePath(titlePath, juce::PathStrokeType(0.7f));
 
-            const auto ledStrip = badgeFloat.removeFromBottom(3.0f).reduced(18.0f, 0.0f);
+            auto ledRect = badgeFloat;
+            const auto ledStrip = ledRect.removeFromBottom(3.0f).reduced(18.0f, 0.0f);
             g.setColour(chanColour);
             g.fillRoundedRectangle(ledStrip, 1.5f);
         }
