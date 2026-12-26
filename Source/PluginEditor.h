@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_extra/juce_gui_extra.h>
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -58,12 +59,25 @@ public:
         float psDepth;
     };
 
+    struct ChaosPreset {
+        const char* name;
+        float panic;
+        float chaos;
+        float speed;
+        float rise;
+        int octave;
+        float dryWet;
+        float outputDb;
+        bool enabled;
+    };
+
     explicit Roots96AudioProcessorEditor(Roots96AudioProcessor& p);
     ~Roots96AudioProcessorEditor() override;
 
     void paint(juce::Graphics& g) override;
     void resized() override;
     void mouseDown(const juce::MouseEvent& event) override;
+    void mouseUp(const juce::MouseEvent& event) override;
     void timerCallback() override;
 
     bool isInterestedInFileDrag(const juce::StringArray& files) override;
@@ -165,12 +179,24 @@ private:
         juce::Rectangle<int> bounds;
     };
 
+    struct ChaosKnob {
+        const char* paramId;
+        const char* label;
+        float minVal;
+        float maxVal;
+        float defaultVal;
+        std::unique_ptr<juce::Slider> slider;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
+        juce::Rectangle<int> bounds;
+    };
+
     Roots96AudioProcessor& audioProcessor;
 
     std::vector<KnobSlot> knobs;
     std::vector<ChoiceSlot> choices;
     std::vector<ToggleSlot> toggles;
     std::vector<IrKnob> irKnobs;
+    std::vector<ChaosKnob> chaosKnobs;
     std::vector<UserPreset> userPresets;
 
     juce::ComboBox presetBox;
@@ -186,6 +212,7 @@ private:
     juce::Rectangle<int> preampSectionRect;
     juce::Rectangle<int> dynamicsSectionRect;
 
+    // Правая шторка: IR Cabinet Loader
     bool irDrawerOpen = false;
     float irDrawerProgress = 0.0f;
     juce::Rectangle<int> irButtonRect;
@@ -195,6 +222,31 @@ private:
     juce::Rectangle<int> irLoadRect;
     juce::Rectangle<int> irClearRect;
     std::unique_ptr<juce::FileChooser> irFileChooser;
+
+    // Левая шторка: ROOTS CHAOS + TUNER
+    bool chaosDrawerOpen = false;
+    float chaosDrawerProgress = 0.0f;
+    int chaosDrawerTab = 0; // 0 = CHAOS, 1 = TUNER
+    bool chaosMomentaryMode = false;
+    bool chaosMomOctActive = false;
+    bool chaosMomPwrActive = false;
+    int chaosPresetIndex = 0;
+    int tunerRefIdx = 1; // 0 = 432, 1 = 440, 2 = 442
+    float detectedHz = 0.0f;
+    float smoothedCents = 0.0f;
+    juce::String detectedNote { "--" };
+    std::array<float, 4096> tunerScratch {};
+
+    juce::Rectangle<int> chaosButtonRect;
+    juce::Rectangle<int> chaosDrawerRect;
+    juce::Rectangle<int> chaosCloseRect;
+    juce::Rectangle<int> chaosTabChaosRect;
+    juce::Rectangle<int> chaosTabTunerRect;
+    juce::Rectangle<int> chaosEnableRect;
+    juce::Rectangle<int> chaosModeRect;
+    juce::Rectangle<int> chaosPresetRect;
+    std::array<juce::Rectangle<int>, 3> chaosOctRects {};
+    std::array<juce::Rectangle<int>, 3> tunerRefRects {};
 
     juce::Image backgroundSprite;
     juce::Image plateBgSprite;
@@ -220,6 +272,7 @@ private:
 
     void buildControls();
     void buildIrDrawerControls();
+    void buildChaosDrawerControls();
     void buildPresetBar();
     void loadSprites();
     void configureTooltips();
@@ -238,6 +291,9 @@ private:
     void openSavePresetDialog();
     void deleteSelectedUserPreset();
 
+    void applyChaosPreset(int idx);
+    void updateTunerFromAudio();
+
     bool isToggleEffectParam(const juce::String& paramId) const noexcept;
     bool isRageChannel(int channelIndex, const juce::String& channelName) const;
     juce::Colour getChannelColour(int channelIndex, const juce::String& channelName) const;
@@ -248,10 +304,11 @@ private:
     void drawVentSlots(juce::Graphics& g, const juce::Rectangle<int>& area, juce::Colour tint) const;
     void drawSpriteFallbackBackground(juce::Graphics& g) const;
 
-    void layoutIrDrawer();
+    void layoutDrawers();
     void paintIrDrawer(juce::Graphics& g, juce::Colour accent);
+    void paintChaosDrawer(juce::Graphics& g, juce::Colour accent);
     void openIrFileDialog();
-    bool handleIrDrawerMouseDown(const juce::MouseEvent& event);
+    bool handleDrawersMouseDown(const juce::MouseEvent& event);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Roots96AudioProcessorEditor)
 };
