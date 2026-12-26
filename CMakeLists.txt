@@ -67,6 +67,13 @@ set(ROOTS96_LIBS
 
 if(TARGET Roots96Assets)
   list(PREPEND ROOTS96_LIBS Roots96Assets)
+  get_target_property(ROOTS96_ASSETS_BINARY_DIR Roots96Assets BINARY_DIR)
+  if(ROOTS96_ASSETS_BINARY_DIR)
+    target_include_directories(Roots96V67 PRIVATE
+      "${ROOTS96_ASSETS_BINARY_DIR}/JuceLibraryCode"
+    )
+  endif()
+  add_dependencies(Roots96V67 Roots96Assets)
 endif()
 
 target_link_libraries(Roots96V67 PRIVATE ${ROOTS96_LIBS})
