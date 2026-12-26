@@ -39,6 +39,20 @@ inline juce::Image extractStripFrame(const juce::Image& strip, int frameIndex, i
 
     return strip;
 }
+
+inline juce::Image extractVerticalFrames(const juce::Image& strip, int totalFrames, int frameIndex) {
+    if (!strip.isValid() || totalFrames <= 1)
+        return strip;
+
+    const int w = strip.getWidth();
+    const int h = strip.getHeight();
+    if (w <= 0 || h < totalFrames)
+        return strip;
+
+    const int frameH = h / totalFrames;
+    const int idx = juce::jlimit(0, totalFrames - 1, frameIndex);
+    return strip.getClippedImage(juce::Rectangle<int>(0, idx * frameH, w, frameH));
+}
 } // namespace Roots96Ui
 
 class SpriteLookAndFeel final : public juce::LookAndFeel_V4 {
@@ -165,7 +179,8 @@ private:
     juce::Image toggleSprite;
 };
 
-class Roots96AudioProcessorEditor final : public juce::AudioProcessorEditor {
+class Roots96AudioProcessorEditor final : public juce::AudioProcessorEditor,
+                                         private juce::Timer {
 public:
     explicit Roots96AudioProcessorEditor(Roots96AudioProcessor&);
     ~Roots96AudioProcessorEditor() override;
@@ -200,6 +215,8 @@ private:
 
     Roots96AudioProcessor& audioProcessor;
 
+    juce::TooltipWindow tooltipWindow { this, 350 };
+
     juce::Image backgroundSprite;
     juce::Image knobSprite;
     juce::Image toggleSprite;
@@ -228,9 +245,15 @@ private:
     juce::Rectangle<int> preampSectionRect;
     juce::Rectangle<int> dynamicsSectionRect;
 
+    int lastChannelIndex = -1;
+    bool lastPowerState = true;
+
+    void timerCallback() override;
     void loadSprites();
     void buildControls();
     void addToggle(const char* paramId, const char* label);
+    void configureTooltips();
+    juce::Colour getChannelColour(int channelIndex) const;
     void drawSpriteFallbackBackground(juce::Graphics& g) const;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Roots96AudioProcessorEditor)
