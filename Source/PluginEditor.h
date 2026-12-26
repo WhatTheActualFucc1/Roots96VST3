@@ -49,6 +49,8 @@ public:
     void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
                           float sliderPosProportional, float rotaryStartAngle,
                           float rotaryEndAngle, juce::Slider& slider) override {
+        juce::ignoreUnused(slider);
+
         if (!knobSprite.isValid()) {
             juce::LookAndFeel_V4::drawRotarySlider(g, x, y, width, height,
                                                    sliderPosProportional, rotaryStartAngle,
@@ -87,6 +89,8 @@ public:
     void drawComboBox(juce::Graphics& g, int width, int height, bool isButtonDown,
                       int buttonX, int buttonY, int buttonW, int buttonH,
                       juce::ComboBox& box) override {
+        juce::ignoreUnused(buttonX, buttonY, buttonW, buttonH);
+
         if (!toggleSprite.isValid()) {
             juce::LookAndFeel_V4::drawComboBox(g, width, height, isButtonDown,
                                                buttonX, buttonY, buttonW, buttonH, box);
@@ -108,16 +112,16 @@ public:
             g.drawImage(toggleSprite, dst, juce::RectanglePlacement::stretchToFit);
             if (isActive) {
                 g.setColour(juce::Colour(0x33ffe0b2));
-                g.fillRoundedRectangle(dst.reduced(1.0f), 4.0f);
+                g.fillRoundedRectangle(dst.reduced(1.0f), 3.0f);
             }
         }
 
-        const float arrowX = static_cast<float>(width) - 18.0f;
+        const float arrowX = static_cast<float>(width) - 14.0f;
         const float arrowY = static_cast<float>(height) * 0.5f;
         juce::Path arrow;
-        arrow.addTriangle(arrowX - 4.0f, arrowY - 2.5f,
-                          arrowX + 4.0f, arrowY - 2.5f,
-                          arrowX, arrowY + 3.0f);
+        arrow.addTriangle(arrowX - 3.5f, arrowY - 2.0f,
+                          arrowX + 3.5f, arrowY - 2.0f,
+                          arrowX, arrowY + 2.5f);
         g.setColour(juce::Colour(0xfff2ece1));
         g.fillPath(arrow);
     }
@@ -146,13 +150,13 @@ public:
             g.drawImage(toggleSprite, dst, juce::RectanglePlacement::stretchToFit);
             if (isActive) {
                 g.setColour(juce::Colour(0x38ffe0b2));
-                g.fillRoundedRectangle(dst.reduced(1.0f), 4.0f);
+                g.fillRoundedRectangle(dst.reduced(1.0f), 3.0f);
             }
         }
 
         if (shouldDrawButtonAsHighlighted && !isActive) {
             g.setColour(juce::Colour(0x1affffff));
-            g.fillRoundedRectangle(dst.reduced(1.0f), 4.0f);
+            g.fillRoundedRectangle(dst.reduced(1.0f), 3.0f);
         }
     }
 
@@ -217,6 +221,12 @@ private:
     std::vector<KnobSlot> knobs;
     std::vector<ChoiceSlot> choices;
     std::vector<ToggleSlot> toggles;
+
+    juce::Rectangle<int> headBannerRect;
+    juce::Rectangle<int> headBadgeRect;
+    juce::Rectangle<int> stripBarRect;
+    juce::Rectangle<int> preampSectionRect;
+    juce::Rectangle<int> dynamicsSectionRect;
 
     void loadSprites();
     void buildControls();
