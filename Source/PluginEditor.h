@@ -5,6 +5,42 @@
 #include <vector>
 #include "PluginProcessor.h"
 
+namespace Roots96Ui {
+inline juce::Image extractStripFrame(const juce::Image& strip, int frameIndex, int preferredFrames = 0) {
+    if (!strip.isValid())
+        return {};
+
+    const int w = strip.getWidth();
+    const int h = strip.getHeight();
+    if (w <= 0 || h <= 0)
+        return {};
+
+    if (h > w) {
+        const int frames = preferredFrames > 0 ? preferredFrames : (h / w);
+        if (frames > 1 && (h % frames) == 0) {
+            const int frameH = h / frames;
+            const int idx = juce::jlimit(0, frames - 1, frameIndex);
+            return strip.getClippedImage(juce::Rectangle<int>(0, idx * frameH, w, frameH));
+        }
+        const int fallbackFrameH = w;
+        const int maxIdx = juce::jmax(0, (h / juce::jmax(1, fallbackFrameH)) - 1);
+        const int idx = juce::jlimit(0, maxIdx, frameIndex);
+        return strip.getClippedImage(juce::Rectangle<int>(0, idx * fallbackFrameH, w, fallbackFrameH));
+    }
+
+    if (w > h) {
+        const int frames = preferredFrames > 0 ? preferredFrames : (w / h);
+        if (frames > 1 && (w % frames) == 0) {
+            const int frameW = w / frames;
+            const int idx = juce::jlimit(0, frames - 1, frameIndex);
+            return strip.getClippedImage(juce::Rectangle<int>(idx * frameW, 0, frameW, h));
+        }
+    }
+
+    return strip;
+}
+} // namespace Roots96Ui
+
 class SpriteLookAndFeel final : public juce::LookAndFeel_V4 {
 public:
     SpriteLookAndFeel(juce::Image knobImg, juce::Image toggleImg)
@@ -20,11 +56,27 @@ public:
             return;
         }
 
+        const float clampedPos = juce::jlimit(0.0f, 1.0f, sliderPosProportional);
+        const int w = knobSprite.getWidth();
+        const int h = knobSprite.getHeight();
         const float size = static_cast<float>(juce::jmin(width, height));
         const float cx = static_cast<float>(x) + static_cast<float>(width) * 0.5f;
         const float cy = static_cast<float>(y) + static_cast<float>(height) * 0.5f;
-        const float angle = rotaryStartAngle + sliderPosProportional * (rotaryEndAngle - rotaryStartAngle);
 
+        if (h > w && w > 0) {
+            const int approxFrames = juce::jmax(2, h / w);
+            const int frameIndex = juce::roundToInt(clampedPos * static_cast<float>(approxFrames - 1));
+            const juce::Image frame = Roots96Ui::extractStripFrame(knobSprite, frameIndex, approxFrames);
+
+            if (frame.isValid()) {
+                g.drawImage(frame,
+                            juce::Rectangle<float>(cx - size * 0.5f, cy - size * 0.5f, size, size),
+                            juce::RectanglePlacement::centred);
+                return;
+            }
+        }
+
+        const float angle = rotaryStartAngle + clampedPos * (rotaryEndAngle - rotaryStartAngle);
         juce::Graphics::ScopedSaveState state(g);
         g.addTransform(juce::AffineTransform::rotation(angle, cx, cy));
         g.drawImage(knobSprite,
@@ -35,8 +87,6 @@ public:
     void drawComboBox(juce::Graphics& g, int width, int height, bool isButtonDown,
                       int buttonX, int buttonY, int buttonW, int buttonH,
                       juce::ComboBox& box) override {
-        juce::ignoreUnused(buttonX, buttonY, buttonW, buttonH);
-
         if (!toggleSprite.isValid()) {
             juce::LookAndFeel_V4::drawComboBox(g, width, height, isButtonDown,
                                                buttonX, buttonY, buttonW, buttonH, box);
@@ -149,6 +199,19 @@ private:
     juce::Image backgroundSprite;
     juce::Image knobSprite;
     juce::Image toggleSprite;
+    juce::Image plateBgSprite;
+    juce::Image plateDarkBgSprite;
+    juce::Image logoSprite;
+    juce::Image logoBezelSprite;
+    juce::Image dividerStripSprite;
+    juce::Image screwStripSprite;
+    juce::Image ledStripSprite;
+    juce::Image badgeStripSprite;
+    juce::Image atkFrameSprite;
+    juce::Image boostFrameSprite;
+    juce::Image meterFrameSprite;
+    juce::Image statusFrameSprite;
+    juce::Image glowStripSprite;
     std::unique_ptr<SpriteLookAndFeel> spriteLookAndFeel;
 
     std::vector<KnobSlot> knobs;
