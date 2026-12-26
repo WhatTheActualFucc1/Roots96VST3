@@ -25,16 +25,11 @@ juce_add_plugin(Roots96V67
   VST3_CATEGORIES Fx Distortion
 )
 
-set(ROOTS96_BINARY_SOURCES "")
-foreach(asset_file IN ITEMS
-  "Assets/background.png"
-  "Assets/knob.png"
-  "Assets/toggle.png"
+file(GLOB ROOTS96_BINARY_SOURCES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/Assets/*.png"
 )
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${asset_file}")
-    list(APPEND ROOTS96_BINARY_SOURCES "${asset_file}")
-  endif()
-endforeach()
+list(SORT ROOTS96_BINARY_SOURCES)
+message(STATUS "ROOTS96_BINARY_SOURCES = ${ROOTS96_BINARY_SOURCES}")
 
 if(ROOTS96_BINARY_SOURCES)
   juce_add_binary_data(Roots96Assets
