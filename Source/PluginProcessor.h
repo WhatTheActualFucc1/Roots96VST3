@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include <atomic>
+#include <array>
 #include <memory>
 
 class Roots96AudioProcessor : public juce::AudioProcessor {
@@ -45,11 +46,57 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
 private:
+    struct ChannelState {
+        float hp = 0.0f;
+        float tight = 0.0f;
+
+        float wahLp = 0.0f;
+        float wahBp = 0.0f;
+        float wahHp = 0.0f;
+
+        float boostLow = 0.0f;
+        float boostMid = 0.0f;
+        float boostHigh = 0.0f;
+
+        float bass = 0.0f;
+        float midLow = 0.0f;
+        float midHigh = 0.0f;
+
+        float low180 = 0.0f;
+        float low450 = 0.0f;
+
+        float biteLow = 0.0f;
+        float biteHigh = 0.0f;
+
+        float edgeLow = 0.0f;
+        float edgeHigh = 0.0f;
+
+        float air = 0.0f;
+
+        static constexpr int octBufSize = 8192;
+        static constexpr int psBufSize  = 8192;
+        std::array<float, octBufSize> octBuf {};
+        std::array<float, psBufSize>  psBuf {};
+        int octWrite = 0;
+        float octPhase = 0.0f;
+        int psWrite = 0;
+        float psPhase = 0.0f;
+    };
+
+    void resetDspState();
     void updateIrFilters();
     void applyIrStage(juce::AudioBuffer<float>& buffer);
 
-    double currentSampleRate = 44100.0;
+    double currentSampleRate = 48000.0;
     juce::uint32 currentBlockSize = 512;
+
+    std::array<ChannelState, 2> chState;
+    float wahEnv = 0.0f;
+    float psEnv = 0.0f;
+    float gateEnv = 0.0f;
+    float gateGain = 1.0f;
+    float compEnv = 0.0f;
+    float sagEnv = 0.0f;
 
     juce::dsp::Convolution irConvolution;
     juce::dsp::ProcessorDuplicator<juce::dsp::IIR::Filter<float>,
