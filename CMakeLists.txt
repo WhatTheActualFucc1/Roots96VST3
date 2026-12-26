@@ -25,6 +25,29 @@ juce_add_plugin(Roots96V67
   VST3_CATEGORIES Fx Distortion
 )
 
+set(ROOTS96_BINARY_SOURCES "")
+foreach(asset_file IN ITEMS
+  "Assets/background.png"
+  "Assets/knob.png"
+  "Assets/toggle.png"
+)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${asset_file}")
+    list(APPEND ROOTS96_BINARY_SOURCES "${asset_file}")
+  endif()
+endforeach()
+
+if(ROOTS96_BINARY_SOURCES)
+  juce_add_binary_data(Roots96Assets
+    NAMESPACE Roots96BinaryData
+    SOURCES ${ROOTS96_BINARY_SOURCES}
+  )
+  set_target_properties(Roots96Assets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
+  target_compile_definitions(Roots96V67 PUBLIC ROOTS96_HAS_BINARY_ASSETS=1)
+else()
+  message(WARNING "No PNG sprites found in Assets/; building Roots96V67 with fallback UI")
+  target_compile_definitions(Roots96V67 PUBLIC ROOTS96_HAS_BINARY_ASSETS=0)
+endif()
+
 target_sources(Roots96V67 PRIVATE
   Source/Roots96Dsp.h
   Source/PluginProcessor.h
@@ -39,10 +62,16 @@ target_compile_definitions(Roots96V67 PUBLIC
   JUCE_VST3_CAN_REPLACE_HOST=1
 )
 
-target_link_libraries(Roots96V67 PRIVATE
+set(ROOTS96_LIBS
   juce::juce_audio_utils
   juce::juce_dsp
   juce::juce_recommended_config_flags
   juce::juce_recommended_lto_flags
   juce::juce_recommended_warning_flags
 )
+
+if(TARGET Roots96Assets)
+  list(PREPEND ROOTS96_LIBS Roots96Assets)
+endif()
+
+target_link_libraries(Roots96V67 PRIVATE ${ROOTS96_LIBS})
