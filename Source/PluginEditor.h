@@ -7,8 +7,8 @@
 
 class SpriteLookAndFeel final : public juce::LookAndFeel_V4 {
 public:
-    SpriteLookAndFeel(const juce::Image& knobImg, const juce::Image& toggleImg)
-        : knobSprite(knobImg), toggleSprite(toggleImg) {}
+    SpriteLookAndFeel(juce::Image knobImg, juce::Image toggleImg)
+        : knobSprite(std::move(knobImg)), toggleSprite(std::move(toggleImg)) {}
 
     void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
                           float sliderPosProportional, float rotaryStartAngle,
@@ -35,6 +35,8 @@ public:
     void drawComboBox(juce::Graphics& g, int width, int height, bool isButtonDown,
                       int buttonX, int buttonY, int buttonW, int buttonH,
                       juce::ComboBox& box) override {
+        juce::ignoreUnused(buttonX, buttonY, buttonW, buttonH);
+
         if (!toggleSprite.isValid()) {
             juce::LookAndFeel_V4::drawComboBox(g, width, height, isButtonDown,
                                                buttonX, buttonY, buttonW, buttonH, box);
@@ -105,8 +107,8 @@ public:
     }
 
 private:
-    const juce::Image& knobSprite;
-    const juce::Image& toggleSprite;
+    juce::Image knobSprite;
+    juce::Image toggleSprite;
 };
 
 class Roots96AudioProcessorEditor final : public juce::AudioProcessorEditor {
@@ -158,7 +160,5 @@ private:
     void addToggle(const char* paramId, const char* label);
     void drawSpriteFallbackBackground(juce::Graphics& g) const;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Roots96AudioProcessorEditor)
-};
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Roots96AudioProcessorEditor)
 };
