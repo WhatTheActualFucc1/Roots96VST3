@@ -221,6 +221,81 @@ const std::array<Roots96AudioProcessorEditor::FactoryPreset, 4>& getFactoryPrese
     }};
     return presets;
 }
+
+const std::array<Roots96AudioProcessorEditor::ChaosPreset, 5>& getChaosPresets() {
+    static const std::array<Roots96AudioProcessorEditor::ChaosPreset, 5> presets {{
+        { "INIT / CLEAN",     0.0f, 0.0f, 2.5f, 1.0f, 0, 100.0f,  0.0f, true },
+        { "BREAKDOWN DIVE",   2.2f, 3.4f, 3.0f, 1.8f, 0,  65.0f, -0.5f, true },
+        { "OCTAVE RISE",      0.8f, 0.6f, 2.0f, 5.5f, 1,  55.0f, -1.0f, true },
+        { "DEATHCORE SHRIEK", 4.0f, 2.5f, 6.2f, 0.8f, 2,  45.0f, -2.0f, true },
+        { "CHAOS WOBBLE",     6.8f, 7.5f, 5.0f, 3.2f, 1,  75.0f, -1.5f, true }
+    }};
+    return presets;
+}
+
+float detectPitchYin(const float* samples, int n, double sampleRate) {
+    if (samples == nullptr || n < 512 || sampleRate <= 1000.0)
+        return 0.0f;
+
+    float rms = 0.0f;
+    for (int i = 0; i < n; ++i)
+        rms += samples[i] * samples[i];
+    rms = std::sqrt(rms / static_cast<float>(n));
+    if (rms < 0.008f)
+        return 0.0f;
+
+    const int minTau = juce::jmax(2, static_cast<int>(sampleRate / 1200.0));
+    const int maxTau = juce::jmin(n / 2, static_cast<int>(sampleRate / 32.0));
+    if (maxTau <= minTau + 2)
+        return 0.0f;
+
+    std::vector<float> diff(static_cast<size_t>(maxTau + 1), 0.0f);
+    for (int tau = 1; tau <= maxTau; ++tau) {
+        double sum = 0.0;
+        const int limit = n - tau;
+        for (int i = 0; i < limit; ++i) {
+            const double d = static_cast<double>(samples[i] - samples[i + tau]);
+            sum += d * d;
+        }
+        diff[static_cast<size_t>(tau)] = static_cast<float>(sum);
+    }
+
+    std::vector<float> cmnd(static_cast<size_t>(maxTau + 1), 1.0f);
+    double runningSum = 0.0;
+    for (int tau = 1; tau <= maxTau; ++tau) {
+        runningSum += diff[static_cast<size_t>(tau)];
+        cmnd[static_cast<size_t>(tau)] = runningSum > 1.0e-9
+            ? diff[static_cast<size_t>(tau)] * static_cast<float>(tau) / static_cast<float>(runningSum)
+            : 1.0f;
+    }
+
+    int bestTau = -1;
+    const float threshold = 0.14f;
+    for (int tau = minTau; tau < maxTau; ++tau) {
+        if (cmnd[static_cast<size_t>(tau)] < threshold) {
+            while (tau + 1 < maxTau && cmnd[static_cast<size_t>(tau + 1)] < cmnd[static_cast<size_t>(tau)])
+                ++tau;
+            bestTau = tau;
+            break;
+        }
+    }
+
+    if (bestTau < 0)
+        return 0.0f;
+
+    float betterTau = static_cast<float>(bestTau);
+    if (bestTau > minTau && bestTau + 1 <= maxTau) {
+        const float s0 = cmnd[static_cast<size_t>(bestTau - 1)];
+        const float s1 = cmnd[static_cast<size_t>(bestTau)];
+        const float s2 = cmnd[static_cast<size_t>(bestTau + 1)];
+        const float denom = 2.0f * (s0 - 2.0f * s1 + s2);
+        if (std::abs(denom) > 1.0e-6f)
+            betterTau += (s0 - s2) / denom;
+    }
+
+    const float hz = static_cast<float>(sampleRate / static_cast<double>(betterTau));
+    return (hz >= 32.0f && hz <= 1200.0f) ? hz : 0.0f;
+}
 } // namespace
 
 Roots96AudioProcessorEditor::Roots96AudioProcessorEditor(Roots96AudioProcessor& p)
@@ -228,28 +303,25 @@ Roots96AudioProcessorEditor::Roots96AudioProcessorEditor(Roots96AudioProcessor& 
     loadUserPresets();
     buildControls();
     buildIrDrawerControls();
+    buildChaosDrawerControls();
     buildPresetBar();
     loadSprites();
     configureTooltips();
 
-    for (auto& t : toggles) {
-        if (t.button)
-            t.button->setVisible(false);
-    }
-    for (auto& c : choices) {
-        if (c.combo)
-            c.combo->setVisible(false);
-    }
-    for (auto& k : irKnobs) {
-        if (k.slider)
-            k.slider->setVisible(false);
-    }
+    for (auto& t : toggles)
+        if (t.button) t.button->setVisible(false);
+    for (auto& c : choices)
+        if (c.combo) c.combo->setVisible(false);
+    for (auto& k : irKnobs)
+        if (k.slider) k.slider->setVisible(false);
+    for (auto& k : chaosKnobs)
+        if (k.slider) k.slider->setVisible(false);
 
     setResizable(true, true);
     setResizeLimits(1024, 580, 2100, 1200);
     setSize(1360, 740);
 
-    startTimerHz(20);
+    startTimerHz(30);
 }
 
 Roots96AudioProcessorEditor::~Roots96AudioProcessorEditor() {
@@ -261,22 +333,16 @@ Roots96AudioProcessorEditor::~Roots96AudioProcessorEditor() {
     savePresetButton.setLookAndFeel(nullptr);
     deletePresetButton.setLookAndFeel(nullptr);
 
-    for (auto& k : knobs) {
-        if (k.slider)
-            k.slider->setLookAndFeel(nullptr);
-    }
-    for (auto& k : irKnobs) {
-        if (k.slider)
-            k.slider->setLookAndFeel(nullptr);
-    }
-    for (auto& c : choices) {
-        if (c.combo)
-            c.combo->setLookAndFeel(nullptr);
-    }
-    for (auto& t : toggles) {
-        if (t.button)
-            t.button->setLookAndFeel(nullptr);
-    }
+    for (auto& k : knobs)
+        if (k.slider) k.slider->setLookAndFeel(nullptr);
+    for (auto& k : irKnobs)
+        if (k.slider) k.slider->setLookAndFeel(nullptr);
+    for (auto& k : chaosKnobs)
+        if (k.slider) k.slider->setLookAndFeel(nullptr);
+    for (auto& c : choices)
+        if (c.combo) c.combo->setLookAndFeel(nullptr);
+    for (auto& t : toggles)
+        if (t.button) t.button->setLookAndFeel(nullptr);
 }
 
 bool Roots96AudioProcessorEditor::isToggleEffectParam(const juce::String& paramId) const noexcept {
@@ -411,14 +477,12 @@ void Roots96AudioProcessorEditor::refreshPresetBox(int selectId) {
     presetBox.clear(juce::dontSendNotification);
 
     int nextId = 1;
-    for (const auto& p : factory) {
+    for (const auto& p : factory)
         presetBox.addItem(p.name, nextId++);
-    }
     if (!userPresets.empty()) {
         presetBox.addSeparator();
-        for (const auto& p : userPresets) {
+        for (const auto& p : userPresets)
             presetBox.addItem(u8("[User] ") + p.name, nextId++);
-        }
     }
 
     const int maxId = static_cast<int>(factory.size() + userPresets.size());
@@ -445,7 +509,6 @@ void Roots96AudioProcessorEditor::buildPresetBar() {
     applyPresetButton.setButtonText("LOAD");
     applyPresetButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff23262e));
     applyPresetButton.setColour(juce::TextButton::textColourOffId, juce::Colour(0xfffff6e5));
-    applyPresetButton.setTooltip(u8("Загрузить выбранный пресет"));
     applyPresetButton.onClick = [this]() {
         const int id = presetBox.getSelectedId();
         if (id > 0)
@@ -456,14 +519,12 @@ void Roots96AudioProcessorEditor::buildPresetBar() {
     savePresetButton.setButtonText("SAVE");
     savePresetButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff1a1d24));
     savePresetButton.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffe6dfd0));
-    savePresetButton.setTooltip(u8("Сохранить текущие настройки как пользовательский пресет"));
     savePresetButton.onClick = [this]() { openSavePresetDialog(); };
     addAndMakeVisible(savePresetButton);
 
     deletePresetButton.setButtonText("DEL");
     deletePresetButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff221618));
     deletePresetButton.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffe6b8b8));
-    deletePresetButton.setTooltip(u8("Удалить выбранный пользовательский пресет"));
     deletePresetButton.onClick = [this]() { deleteSelectedUserPreset(); };
     addAndMakeVisible(deletePresetButton);
 
@@ -685,6 +746,62 @@ void Roots96AudioProcessorEditor::deleteSelectedUserPreset() {
     refreshPresetBox(1);
 }
 
+void Roots96AudioProcessorEditor::applyChaosPreset(int idx) {
+    const auto& list = getChaosPresets();
+    const int count = static_cast<int>(list.size());
+    chaosPresetIndex = ((idx % count) + count) % count;
+    const auto& pr = list[static_cast<size_t>(chaosPresetIndex)];
+
+    setParamValue("chaos_panic", pr.panic);
+    setParamValue("chaos_amount", pr.chaos);
+    setParamValue("chaos_speed", pr.speed);
+    setParamValue("chaos_rise", pr.rise);
+    setChoiceIndex("chaos_oct", pr.octave);
+    setParamValue("chaos_mix", pr.dryWet);
+    setParamValue("chaos_out", pr.outputDb);
+    setChoiceIndex("chaos_en", pr.enabled ? 1 : 0);
+
+    for (auto& k : chaosKnobs) {
+        if (!k.slider || audioProcessor.apvts.getParameter(k.paramId) != nullptr)
+            continue;
+        if (juce::String(k.paramId) == "chaos_panic")  k.slider->setValue(pr.panic, juce::sendNotificationSync);
+        if (juce::String(k.paramId) == "chaos_amount") k.slider->setValue(pr.chaos, juce::sendNotificationSync);
+        if (juce::String(k.paramId) == "chaos_speed")  k.slider->setValue(pr.speed, juce::sendNotificationSync);
+        if (juce::String(k.paramId) == "chaos_rise")   k.slider->setValue(pr.rise, juce::sendNotificationSync);
+        if (juce::String(k.paramId) == "chaos_mix")    k.slider->setValue(pr.dryWet, juce::sendNotificationSync);
+        if (juce::String(k.paramId) == "chaos_out")    k.slider->setValue(pr.outputDb, juce::sendNotificationSync);
+    }
+
+    repaint();
+}
+
+void Roots96AudioProcessorEditor::updateTunerFromAudio() {
+    const int n = static_cast<int>(tunerScratch.size());
+    audioProcessor.copyTunerSamples(tunerScratch.data(), n);
+    const float hz = detectPitchYin(tunerScratch.data(), n, audioProcessor.getSampleRateForUi());
+
+    if (hz <= 0.0f) {
+        detectedHz *= 0.85f;
+        if (detectedHz < 1.0f) {
+            detectedHz = 0.0f;
+            detectedNote = "--";
+        }
+        return;
+    }
+
+    detectedHz = detectedHz > 0.0f ? (detectedHz * 0.65f + hz * 0.35f) : hz;
+    const float refHz = tunerRefIdx == 0 ? 432.0f : (tunerRefIdx == 2 ? 442.0f : 440.0f);
+    const float midiExact = 69.0f + 12.0f * std::log2(detectedHz / refHz);
+    const int midiNearest = juce::roundToInt(midiExact);
+    const float cents = juce::jlimit(-50.0f, 50.0f, (midiExact - static_cast<float>(midiNearest)) * 100.0f);
+    smoothedCents = smoothedCents * 0.6f + cents * 0.4f;
+
+    static const char* kNotes[12] { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    const int noteIdx = ((midiNearest % 12) + 12) % 12;
+    const int octave = (midiNearest / 12) - 1;
+    detectedNote = juce::String(kNotes[noteIdx]) + juce::String(octave);
+}
+
 void Roots96AudioProcessorEditor::timerCallback() {
     const int chIdx = getChoiceIndex("channel", 0);
     const juce::String chName = [&]() -> juce::String {
@@ -710,14 +827,33 @@ void Roots96AudioProcessorEditor::timerCallback() {
         needsRepaint = true;
     }
 
-    const float target = irDrawerOpen ? 1.0f : 0.0f;
-    if (std::abs(irDrawerProgress - target) > 0.002f) {
-        irDrawerProgress += (target - irDrawerProgress) * 0.28f;
-        layoutIrDrawer();
+    const float irTarget = irDrawerOpen ? 1.0f : 0.0f;
+    const float chaosTarget = chaosDrawerOpen ? 1.0f : 0.0f;
+    bool drawerChanged = false;
+
+    if (std::abs(irDrawerProgress - irTarget) > 0.002f) {
+        irDrawerProgress += (irTarget - irDrawerProgress) * 0.28f;
+        drawerChanged = true;
+    } else if (irDrawerProgress != irTarget) {
+        irDrawerProgress = irTarget;
+        drawerChanged = true;
+    }
+
+    if (std::abs(chaosDrawerProgress - chaosTarget) > 0.002f) {
+        chaosDrawerProgress += (chaosTarget - chaosDrawerProgress) * 0.28f;
+        drawerChanged = true;
+    } else if (chaosDrawerProgress != chaosTarget) {
+        chaosDrawerProgress = chaosTarget;
+        drawerChanged = true;
+    }
+
+    if (drawerChanged) {
+        layoutDrawers();
         needsRepaint = true;
-    } else if (irDrawerProgress != target) {
-        irDrawerProgress = target;
-        layoutIrDrawer();
+    }
+
+    if (chaosDrawerOpen && chaosDrawerTab == 1) {
+        updateTunerFromAudio();
         needsRepaint = true;
     }
 
@@ -765,14 +901,12 @@ void Roots96AudioProcessorEditor::loadSprites() {
         spriteLookAndFeel->setAccentColour(getChannelColour(0, "JUNGLE"));
 
         if (knobSprite.isValid()) {
-            for (auto& k : knobs) {
-                if (k.slider)
-                    k.slider->setLookAndFeel(spriteLookAndFeel.get());
-            }
-            for (auto& k : irKnobs) {
-                if (k.slider)
-                    k.slider->setLookAndFeel(spriteLookAndFeel.get());
-            }
+            for (auto& k : knobs)
+                if (k.slider) k.slider->setLookAndFeel(spriteLookAndFeel.get());
+            for (auto& k : irKnobs)
+                if (k.slider) k.slider->setLookAndFeel(spriteLookAndFeel.get());
+            for (auto& k : chaosKnobs)
+                if (k.slider) k.slider->setLookAndFeel(spriteLookAndFeel.get());
         }
         if (toggleSprite.isValid()) {
             applyPresetButton.setLookAndFeel(spriteLookAndFeel.get());
@@ -905,46 +1039,52 @@ void Roots96AudioProcessorEditor::buildIrDrawerControls() {
     }
 }
 
+void Roots96AudioProcessorEditor::buildChaosDrawerControls() {
+    const ChaosKnob defs[] {
+        { "chaos_panic",  "PANIC",   0.0f,  10.0f,   0.0f, nullptr, nullptr, {} },
+        { "chaos_amount", "CHAOS",   0.0f,  10.0f,   0.0f, nullptr, nullptr, {} },
+        { "chaos_speed",  "SPEED",   0.0f,  10.0f,   2.5f, nullptr, nullptr, {} },
+        { "chaos_rise",   "RISE",    0.0f,  10.0f,   1.0f, nullptr, nullptr, {} },
+        { "chaos_mix",    "DRY/WET", 0.0f, 100.0f, 100.0f, nullptr, nullptr, {} },
+        { "chaos_out",    "OUTPUT", -12.0f,  12.0f,   0.0f, nullptr, nullptr, {} }
+    };
+
+    for (const auto& d : defs) {
+        ChaosKnob k;
+        k.paramId = d.id;
+        k.label = d.label;
+        k.minVal = d.minVal;
+        k.maxVal = d.maxVal;
+        k.defaultVal = d.defaultVal;
+
+        k.slider = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag,
+                                                  juce::Slider::TextBoxBelow);
+        k.slider->setTextBoxStyle(juce::Slider::TextBoxBelow, false, 68, 16);
+        k.slider->setRange(k.minVal, k.maxVal, 0.01);
+        k.slider->setValue(k.defaultVal, juce::dontSendNotification);
+        k.slider->setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xffe0b84c));
+        k.slider->setColour(juce::Slider::thumbColourId, juce::Colour(0xfff2d0a4));
+        k.slider->setColour(juce::Slider::textBoxTextColourId, juce::Colour(0xfff2ece1));
+        k.slider->setColour(juce::Slider::textBoxBackgroundColourId, juce::Colour(0x00000000));
+        k.slider->setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+
+        addChildComponent(*k.slider);
+        if (audioProcessor.apvts.getParameter(k.paramId) != nullptr) {
+            k.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
+                audioProcessor.apvts, k.paramId, *k.slider);
+        }
+
+        chaosKnobs.push_back(std::move(k));
+    }
+}
+
 void Roots96AudioProcessorEditor::configureTooltips() {
     auto tipForParam = [](const juce::String& id, const juce::String& fallback) -> juce::String {
         if (id == "power")       return u8("Питание / байпас");
         if (id == "channel")     return u8("Канал: Jungle / Rage");
-        if (id == "boost_en")    return u8("Тумблер входного бустера");
-        if (id == "boost_char")  return u8("Характер бустера");
-        if (id == "atk_step")    return u8("Шаг детектора атаки");
-        if (id == "wah_en")      return u8("Тумблер авто-квакушки");
-        if (id == "oct_en")      return u8("Тумблер октавера");
-        if (id == "ps_en")       return u8("Тумблер питч-хаоса / шума");
-
         if (id == "input_trim")  return u8("Входной уровень");
         if (id == "preamp_gain") return u8("Гейн преампа");
-        if (id == "headroom")    return u8("Запас по перегрузке");
-        if (id == "grind")       return u8("Зерно и верхняя середина");
-        if (id == "thump")       return u8("Кач и суб-низ");
-        if (id == "bite")        return u8("Атака медиатора");
-        if (id == "clank")       return u8("Щелчок струн");
-        if (id == "mid_roar")    return u8("Рёв середины");
-        if (id == "tight")       return u8("Подрезка низа");
-        if (id == "amp_sag")     return u8("Просадка питания");
-        if (id == "air")         return u8("Воздух ВЧ");
         if (id == "output")      return u8("Выходной уровень");
-
-        if (id == "bass")        return u8("Низкие частоты");
-        if (id == "mid")         return u8("Средние частоты");
-        if (id == "treble")      return u8("Высокие частоты");
-        if (id == "presence")    return u8("Присутствие");
-        if (id == "low_mid_cut") return u8("Вырез нижней середины");
-        if (id == "gate_thr")    return u8("Порог гейта");
-        if (id == "gate_rel")    return u8("Релиз гейта");
-
-        if (id == "boost_drv")   return u8("Драйв бустера");
-        if (id == "boost_lvl")   return u8("Уровень бустера");
-        if (id == "boost_tone")  return u8("Тембр бустера");
-        if (id == "wah_sens")    return u8("Чувствительность wah");
-        if (id == "wah_peak")    return u8("Пик фильтра wah");
-        if (id == "wah_mix")     return u8("Подмес wah");
-        if (id == "ps_sens")     return u8("Чувствительность питча");
-        if (id == "ps_depth")    return u8("Глубина питч-хаоса");
         return fallback;
     };
 
@@ -976,10 +1116,9 @@ void Roots96AudioProcessorEditor::openIrFileDialog() {
 }
 
 bool Roots96AudioProcessorEditor::isInterestedInFileDrag(const juce::StringArray& files) {
-    for (const auto& path : files) {
+    for (const auto& path : files)
         if (path.toLowerCase().endsWith(".wav"))
             return true;
-    }
     return false;
 }
 
@@ -989,66 +1128,148 @@ void Roots96AudioProcessorEditor::filesDropped(const juce::StringArray& files, i
         if (f.existsAsFile() && f.hasFileExtension(".wav")) {
             audioProcessor.loadImpulseResponse(f);
             irDrawerOpen = true;
-            layoutIrDrawer();
+            chaosDrawerOpen = false;
+            layoutDrawers();
             repaint();
             break;
         }
     }
 }
 
-bool Roots96AudioProcessorEditor::handleIrDrawerMouseDown(const juce::MouseEvent& event) {
+bool Roots96AudioProcessorEditor::handleDrawersMouseDown(const juce::MouseEvent& event) {
     const auto pos = event.getPosition();
+
+    if (chaosButtonRect.contains(pos)) {
+        chaosDrawerOpen = !chaosDrawerOpen;
+        if (chaosDrawerOpen)
+            irDrawerOpen = false;
+        layoutDrawers();
+        repaint();
+        return true;
+    }
 
     if (irButtonRect.contains(pos)) {
         irDrawerOpen = !irDrawerOpen;
-        layoutIrDrawer();
+        if (irDrawerOpen)
+            chaosDrawerOpen = false;
+        layoutDrawers();
         repaint();
         return true;
     }
 
-    if (irDrawerProgress <= 0.05f)
-        return false;
+    if (chaosDrawerProgress > 0.05f) {
+        if (chaosDrawerRect.contains(pos)) {
+            if (chaosCloseRect.contains(pos)) {
+                chaosDrawerOpen = false;
+                layoutDrawers();
+                repaint();
+                return true;
+            }
+            if (chaosTabChaosRect.contains(pos)) {
+                chaosDrawerTab = 0;
+                layoutDrawers();
+                repaint();
+                return true;
+            }
+            if (chaosTabTunerRect.contains(pos)) {
+                chaosDrawerTab = 1;
+                layoutDrawers();
+                updateTunerFromAudio();
+                repaint();
+                return true;
+            }
 
-    if (!irDrawerRect.contains(pos)) {
-        irDrawerOpen = false;
-        layoutIrDrawer();
+            if (chaosDrawerTab == 0) {
+                if (chaosEnableRect.contains(pos)) {
+                    if (chaosMomentaryMode) {
+                        chaosMomPwrActive = true;
+                        setChoiceIndex("chaos_en", 1);
+                    } else {
+                        const int next = getChoiceIndex("chaos_en", 0) > 0 ? 0 : 1;
+                        setChoiceIndex("chaos_en", next);
+                    }
+                    repaint();
+                    return true;
+                }
+                if (chaosModeRect.contains(pos)) {
+                    chaosMomentaryMode = !chaosMomentaryMode;
+                    chaosMomOctActive = false;
+                    chaosMomPwrActive = false;
+                    repaint();
+                    return true;
+                }
+                if (chaosPresetRect.contains(pos)) {
+                    applyChaosPreset(chaosPresetIndex + 1);
+                    return true;
+                }
+                for (int i = 0; i < 3; ++i) {
+                    if (chaosOctRects[static_cast<size_t>(i)].contains(pos)) {
+                        if (chaosMomentaryMode) {
+                            chaosMomOctActive = true;
+                            setChoiceIndex("chaos_oct", i == 0 ? 1 : i);
+                        } else {
+                            setChoiceIndex("chaos_oct", i);
+                        }
+                        repaint();
+                        return true;
+                    }
+                }
+            } else {
+                for (int i = 0; i < 3; ++i) {
+                    if (tunerRefRects[static_cast<size_t>(i)].contains(pos)) {
+                        tunerRefIdx = i;
+                        repaint();
+                        return true;
+                    }
+                }
+            }
+            return true;
+        }
+        chaosDrawerOpen = false;
+        layoutDrawers();
         repaint();
         return true;
     }
 
-    if (irCloseRect.contains(pos)) {
-        irDrawerOpen = false;
-        layoutIrDrawer();
-        repaint();
-        return true;
-    }
-
-    if (irLoadRect.contains(pos)) {
-        openIrFileDialog();
-        return true;
-    }
-
-    if (irClearRect.contains(pos)) {
-        audioProcessor.clearImpulseResponse();
-        repaint();
-        return true;
-    }
-
-    if (irEnableRect.contains(pos)) {
-        if (auto* p = dynamic_cast<juce::AudioParameterChoice*>(
-                audioProcessor.apvts.getParameter("ir_en"))) {
-            const int next = p->getIndex() == 0 ? 1 : 0;
-            setChoiceIndex("ir_en", next);
+    if (irDrawerProgress > 0.05f) {
+        if (!irDrawerRect.contains(pos)) {
+            irDrawerOpen = false;
+            layoutDrawers();
             repaint();
+            return true;
+        }
+        if (irCloseRect.contains(pos)) {
+            irDrawerOpen = false;
+            layoutDrawers();
+            repaint();
+            return true;
+        }
+        if (irLoadRect.contains(pos)) {
+            openIrFileDialog();
+            return true;
+        }
+        if (irClearRect.contains(pos)) {
+            audioProcessor.clearImpulseResponse();
+            repaint();
+            return true;
+        }
+        if (irEnableRect.contains(pos)) {
+            if (auto* p = dynamic_cast<juce::AudioParameterChoice*>(
+                    audioProcessor.apvts.getParameter("ir_en"))) {
+                const int next = p->getIndex() == 0 ? 1 : 0;
+                setChoiceIndex("ir_en", next);
+                repaint();
+            }
+            return true;
         }
         return true;
     }
 
-    return true;
+    return false;
 }
 
 void Roots96AudioProcessorEditor::mouseDown(const juce::MouseEvent& event) {
-    if (handleIrDrawerMouseDown(event))
+    if (handleDrawersMouseDown(event))
         return;
 
     const auto pos = event.getPosition();
@@ -1107,6 +1328,17 @@ void Roots96AudioProcessorEditor::mouseDown(const juce::MouseEvent& event) {
             repaint();
         }
         return;
+    }
+}
+
+void Roots96AudioProcessorEditor::mouseUp(const juce::MouseEvent& event) {
+    juce::ignoreUnused(event);
+    if (chaosMomentaryMode && (chaosMomOctActive || chaosMomPwrActive)) {
+        if (chaosMomPwrActive)
+            setChoiceIndex("chaos_en", 0);
+        chaosMomOctActive = false;
+        chaosMomPwrActive = false;
+        repaint();
     }
 }
 
@@ -1194,15 +1426,21 @@ void Roots96AudioProcessorEditor::drawSpriteFallbackBackground(juce::Graphics& g
     g.fillAll();
 }
 
-void Roots96AudioProcessorEditor::layoutIrDrawer() {
-    const int drawerW = 304;
-    const int visibleW = juce::roundToInt(drawerW * irDrawerProgress);
-    irDrawerRect = juce::Rectangle<int>(getWidth() - visibleW, 0, drawerW, getHeight());
+void Roots96AudioProcessorEditor::layoutDrawers() {
+    const int drawerW = 308;
+    const int irVisibleW = juce::roundToInt(drawerW * irDrawerProgress);
+    const int chaosVisibleW = juce::roundToInt(drawerW * chaosDrawerProgress);
 
-    const bool drawerActive = irDrawerProgress > 0.02f;
-    const bool showControls = irDrawerProgress > 0.35f;
+    irDrawerRect = juce::Rectangle<int>(getWidth() - irVisibleW, 0, drawerW, getHeight());
+    chaosDrawerRect = juce::Rectangle<int>(chaosVisibleW - drawerW, 0, drawerW, getHeight());
 
-    const bool showPresets = !drawerActive || !presetPanelRect.intersects(irDrawerRect);
+    const bool irActive = irDrawerProgress > 0.02f;
+    const bool chaosActive = chaosDrawerProgress > 0.02f;
+    const bool irShowControls = irDrawerProgress > 0.35f;
+    const bool chaosShowControls = chaosDrawerProgress > 0.35f && chaosDrawerTab == 0;
+
+    const bool showPresets = (!irActive || !presetPanelRect.intersects(irDrawerRect))
+                             && (!chaosActive || !presetPanelRect.intersects(chaosDrawerRect));
     presetBox.setVisible(showPresets);
     applyPresetButton.setVisible(showPresets);
     savePresetButton.setVisible(showPresets);
@@ -1211,43 +1449,83 @@ void Roots96AudioProcessorEditor::layoutIrDrawer() {
     for (auto& k : knobs) {
         if (k.slider == nullptr)
             continue;
-        const bool overlapsDrawer = drawerActive && k.bounds.intersects(irDrawerRect);
-        k.slider->setVisible(!overlapsDrawer);
+        const bool overlapsIr = irActive && k.bounds.intersects(irDrawerRect);
+        const bool overlapsChaos = chaosActive && k.bounds.intersects(chaosDrawerRect);
+        k.slider->setVisible(!overlapsIr && !overlapsChaos);
     }
 
-    const int pad = 14;
-    const int innerX = irDrawerRect.getX() + pad;
-    const int innerW = drawerW - pad * 2;
+    // Правая шторка (IR)
+    {
+        const int pad = 14;
+        const int innerX = irDrawerRect.getX() + pad;
+        const int innerW = drawerW - pad * 2;
 
-    irCloseRect  = juce::Rectangle<int>(irDrawerRect.getRight() - 40, 14, 26, 26);
-    irEnableRect = juce::Rectangle<int>(innerX, 56, innerW, 38);
-    irLoadRect   = juce::Rectangle<int>(innerX, 146, (innerW - 8) / 2, 32);
-    irClearRect  = juce::Rectangle<int>(irLoadRect.getRight() + 8, 146, (innerW - 8) / 2, 32);
+        irCloseRect  = juce::Rectangle<int>(irDrawerRect.getRight() - 40, 14, 26, 26);
+        irEnableRect = juce::Rectangle<int>(innerX, 56, innerW, 38);
+        irLoadRect   = juce::Rectangle<int>(innerX, 146, (innerW - 8) / 2, 32);
+        irClearRect  = juce::Rectangle<int>(irLoadRect.getRight() + 8, 146, (innerW - 8) / 2, 32);
 
-    const int gridTop = 212;
-    const int cellW = innerW / 2;
-    const int cellH = 126;
+        const int gridTop = 212;
+        const int cellW = innerW / 2;
+        const int cellH = 126;
 
-    for (size_t i = 0; i < irKnobs.size(); ++i) {
-        const int col = static_cast<int>(i % 2);
-        const int row = static_cast<int>(i / 2);
-        const auto r = juce::Rectangle<int>(innerX + col * cellW + 4,
-                                            gridTop + row * cellH + 20,
-                                            cellW - 8, cellH - 24);
-        irKnobs[i].bounds = r;
-        if (irKnobs[i].slider) {
-            irKnobs[i].slider->setBounds(r);
-            irKnobs[i].slider->setVisible(showControls);
+        for (size_t i = 0; i < irKnobs.size(); ++i) {
+            const int col = static_cast<int>(i % 2);
+            const int row = static_cast<int>(i / 2);
+            const auto r = juce::Rectangle<int>(innerX + col * cellW + 4,
+                                                gridTop + row * cellH + 20,
+                                                cellW - 8, cellH - 24);
+            irKnobs[i].bounds = r;
+            if (irKnobs[i].slider) {
+                irKnobs[i].slider->setBounds(r);
+                irKnobs[i].slider->setVisible(irShowControls);
+            }
         }
+    }
+
+    // Левая шторка (CHAOS + TUNER)
+    {
+        const int pad = 14;
+        const int innerX = chaosDrawerRect.getX() + pad;
+        const int innerW = drawerW - pad * 2;
+
+        chaosCloseRect    = juce::Rectangle<int>(chaosDrawerRect.getRight() - 40, 14, 26, 26);
+        chaosTabChaosRect = juce::Rectangle<int>(innerX, 48, (innerW - 6) / 2, 28);
+        chaosTabTunerRect = juce::Rectangle<int>(chaosTabChaosRect.getRight() + 6, 48, (innerW - 6) / 2, 28);
+
+        chaosPresetRect = juce::Rectangle<int>(innerX, 86, innerW, 30);
+        chaosEnableRect = juce::Rectangle<int>(innerX, 124, (innerW - 8) / 2, 36);
+        chaosModeRect   = juce::Rectangle<int>(chaosEnableRect.getRight() + 8, 124, (innerW - 8) / 2, 36);
+
+        const int octW = (innerW - 12) / 3;
+        for (int i = 0; i < 3; ++i)
+            chaosOctRects[static_cast<size_t>(i)] = juce::Rectangle<int>(innerX + i * (octW + 6), 168, octW, 30);
+
+        const int gridTop = 216;
+        const int cellW = innerW / 3;
+        const int cellH = 122;
+        for (size_t i = 0; i < chaosKnobs.size(); ++i) {
+            const int col = static_cast<int>(i % 3);
+            const int row = static_cast<int>(i / 3);
+            const auto r = juce::Rectangle<int>(innerX + col * cellW + 3,
+                                                gridTop + row * cellH + 18,
+                                                cellW - 6, cellH - 22);
+            chaosKnobs[i].bounds = r;
+            if (chaosKnobs[i].slider) {
+                chaosKnobs[i].slider->setBounds(r);
+                chaosKnobs[i].slider->setVisible(chaosShowControls);
+            }
+        }
+
+        const int refW = (innerW - 12) / 3;
+        for (int i = 0; i < 3; ++i)
+            tunerRefRects[static_cast<size_t>(i)] = juce::Rectangle<int>(innerX + i * (refW + 6), 360, refW, 30);
     }
 }
 
 void Roots96AudioProcessorEditor::paintIrDrawer(juce::Graphics& g, juce::Colour accent) {
     if (irDrawerProgress <= 0.001f)
         return;
-
-    g.setColour(juce::Colours::black.withAlpha(0.55f * irDrawerProgress));
-    g.fillRect(getLocalBounds());
 
     const auto panel = irDrawerRect.toFloat();
     g.setColour(juce::Colour(0xff0d0e12));
@@ -1312,6 +1590,132 @@ void Roots96AudioProcessorEditor::paintIrDrawer(juce::Graphics& g, juce::Colour 
                juce::Justification::centredLeft);
 }
 
+void Roots96AudioProcessorEditor::paintChaosDrawer(juce::Graphics& g, juce::Colour accent) {
+    if (chaosDrawerProgress <= 0.001f)
+        return;
+
+    const auto panel = chaosDrawerRect.toFloat();
+    g.setColour(juce::Colour(0xff0d0e12));
+    g.fillRect(panel);
+
+    g.setColour(accent.withAlpha(0.90f));
+    g.drawLine(panel.getRight(), panel.getY(), panel.getRight(), panel.getBottom(), 1.8f);
+
+    g.setColour(juce::Colour(0xfff5ebd6));
+    g.setFont(Roots96Ui::makePanelFont(12.5f, true));
+    g.drawText("ROOTS CHAOS V1.1", chaosDrawerRect.getX() + 14, 16, 210, 22, juce::Justification::centredLeft);
+
+    g.setColour(juce::Colour(0xff1b1d23));
+    g.fillRoundedRectangle(chaosCloseRect.toFloat(), 3.0f);
+    g.setColour(juce::Colour(0x36ffffff));
+    g.drawRoundedRectangle(chaosCloseRect.toFloat(), 3.0f, 1.0f);
+    g.setColour(juce::Colour(0xfff5ebd6));
+    g.drawText("X", chaosCloseRect, juce::Justification::centred);
+
+    auto drawTab = [&](const juce::Rectangle<int>& r, const juce::String& txt, bool active) {
+        g.setColour(active ? accent.withAlpha(0.26f) : juce::Colour(0xff14161b));
+        g.fillRoundedRectangle(r.toFloat(), 3.0f);
+        g.setColour(active ? accent : juce::Colour(0x28ffffff));
+        g.drawRoundedRectangle(r.toFloat(), 3.0f, 1.0f);
+        g.setColour(active ? juce::Colour(0xfffff6e5) : juce::Colour(0xffb8b0a2));
+        g.setFont(Roots96Ui::makePanelFont(9.5f, true));
+        g.drawText(txt, r, juce::Justification::centred);
+    };
+
+    drawTab(chaosTabChaosRect, "CHAOS", chaosDrawerTab == 0);
+    drawTab(chaosTabTunerRect, "TUNER", chaosDrawerTab == 1);
+
+    if (chaosDrawerTab == 0) {
+        const auto& pr = getChaosPresets()[static_cast<size_t>(chaosPresetIndex)];
+        g.setColour(juce::Colour(0xff15171c));
+        g.fillRoundedRectangle(chaosPresetRect.toFloat(), 3.0f);
+        g.setColour(accent.withAlpha(0.7f));
+        g.drawRoundedRectangle(chaosPresetRect.toFloat(), 3.0f, 1.0f);
+        g.setColour(juce::Colour(0xfffff6e5));
+        g.setFont(Roots96Ui::makePanelFont(9.5f, true));
+        g.drawText("PRESET: " + juce::String(pr.name), chaosPresetRect.reduced(8, 0), juce::Justification::centredLeft);
+
+        const bool enOn = getChoiceIndex("chaos_en", 0) > 0;
+        drawToggleSwitch(g, chaosEnableRect.toFloat(), "CHAOS", enOn, accent);
+
+        g.setColour(juce::Colour(0xff15171c));
+        g.fillRoundedRectangle(chaosModeRect.toFloat(), 3.0f);
+        g.setColour(chaosMomentaryMode ? accent : juce::Colour(0x28ffffff));
+        g.drawRoundedRectangle(chaosModeRect.toFloat(), 3.0f, 1.0f);
+        g.setColour(chaosMomentaryMode ? accent : juce::Colour(0xffe6dfd0));
+        g.setFont(Roots96Ui::makePanelFont(9.5f, true));
+        g.drawText(chaosMomentaryMode ? "MODE: MOMENTARY" : "MODE: LATCH", chaosModeRect, juce::Justification::centred);
+
+        const int curOct = getChoiceIndex("chaos_oct", 0);
+        const char* octLabels[3] { "OCT OFF", "+1 OCT", "+2 OCT" };
+        for (int i = 0; i < 3; ++i) {
+            const auto r = chaosOctRects[static_cast<size_t>(i)];
+            const bool sel = curOct == i;
+            g.setColour(sel ? accent : juce::Colour(0xff17191f));
+            g.fillRoundedRectangle(r.toFloat(), 3.0f);
+            g.setColour(sel ? accent : juce::Colour(0x28ffffff));
+            g.drawRoundedRectangle(r.toFloat(), 3.0f, 1.0f);
+            g.setColour(sel ? juce::Colour(0xff0b0c0e) : juce::Colour(0xffe6dfd0));
+            g.setFont(Roots96Ui::makePanelFont(9.5f, true));
+            g.drawText(octLabels[i], r, juce::Justification::centred);
+        }
+
+        g.setFont(Roots96Ui::makePanelFont(9.0f, true));
+        for (const auto& k : chaosKnobs) {
+            if (k.slider && k.slider->isVisible()) {
+                const auto lbl = k.bounds.withY(k.bounds.getY() - 16).withHeight(14);
+                g.setColour(juce::Colour(0xffe6dfd0));
+                g.drawFittedText(k.label, lbl, juce::Justification::centred, 1);
+            }
+        }
+    } else {
+        const auto meterRect = juce::Rectangle<float>(static_cast<float>(chaosDrawerRect.getX() + 14), 100.0f,
+                                                    static_cast<float>(chaosDrawerRect.getWidth() - 28), 235.0f);
+        g.setColour(juce::Colour(0xff121419));
+        g.fillRoundedRectangle(meterRect, 5.0f);
+        g.setColour(juce::Colour(0x28ffffff));
+        g.drawRoundedRectangle(meterRect, 5.0f, 1.0f);
+
+        g.setColour(juce::Colour(0xfffff6e5));
+        g.setFont(Roots96Ui::makeBadgeFont(48.0f));
+        g.drawText(detectedNote, meterRect.withHeight(110.0f).translated(0.0f, 18.0f), juce::Justification::centred);
+
+        const juce::String hzText = detectedHz > 1.0f
+            ? juce::String(detectedHz, 1) + " Hz"
+            : "--.- Hz";
+        g.setColour(accent);
+        g.setFont(Roots96Ui::makePanelFont(13.0f, true));
+        g.drawText(hzText, meterRect.withY(meterRect.getY() + 118.0f).withHeight(24.0f), juce::Justification::centred);
+
+        const auto bar = meterRect.reduced(18.0f, 0.0f).withY(meterRect.getY() + 166.0f).withHeight(24.0f);
+        g.setColour(juce::Colour(0xff090a0d));
+        g.fillRoundedRectangle(bar, 3.0f);
+
+        const float norm = (smoothedCents + 50.0f) / 100.0f;
+        const float markerX = bar.getX() + juce::jlimit(0.0f, 1.0f, norm) * bar.getWidth();
+        const bool inTune = detectedHz > 1.0f && std::abs(smoothedCents) < 4.0f;
+
+        g.setColour(juce::Colour(0x44ffffff));
+        g.drawVerticalLine(juce::roundToInt(bar.getCentreX()), bar.getY(), bar.getBottom());
+
+        g.setColour(inTune ? juce::Colour(0xff38d977) : accent);
+        g.fillRoundedRectangle(markerX - 4.0f, bar.getY() - 2.0f, 8.0f, bar.getHeight() + 4.0f, 2.0f);
+
+        const char* refLabels[3] { "432 Hz", "440 Hz", "442 Hz" };
+        for (int i = 0; i < 3; ++i) {
+            const auto r = tunerRefRects[static_cast<size_t>(i)];
+            const bool sel = tunerRefIdx == i;
+            g.setColour(sel ? accent : juce::Colour(0xff17191f));
+            g.fillRoundedRectangle(r.toFloat(), 3.0f);
+            g.setColour(sel ? accent : juce::Colour(0x28ffffff));
+            g.drawRoundedRectangle(r.toFloat(), 3.0f, 1.0f);
+            g.setColour(sel ? juce::Colour(0xff0b0c0e) : juce::Colour(0xffe6dfd0));
+            g.setFont(Roots96Ui::makePanelFont(9.5f, true));
+            g.drawText(refLabels[i], r, juce::Justification::centred);
+        }
+    }
+}
+
 void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     const auto full = getLocalBounds().toFloat();
 
@@ -1348,7 +1752,8 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                                           ? getBoostCharColour(boostCharText, chanColour)
                                           : juce::Colour(0xff6b707a);
 
-    const bool drawerActive = irDrawerProgress > 0.02f;
+    const bool irActive = irDrawerProgress > 0.02f;
+    const bool chaosActive = chaosDrawerProgress > 0.02f;
 
     if (!headBannerRect.isEmpty()) {
         if (plateBgSprite.isValid()) {
@@ -1370,89 +1775,35 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         g.drawRoundedRectangle(chassis.toFloat(), 4.0f, 1.0f);
 
         if (!headBadgeRect.isEmpty()) {
-            const auto leftVents = juce::Rectangle<int>(
-                chassis.getX() + 10, chassis.getY() + 8,
-                juce::jmax(0, headBadgeRect.getX() - chassis.getX() - 20),
-                chassis.getHeight() - 16);
-            const auto rightVents = juce::Rectangle<int>(
-                headBadgeRect.getRight() + 10, chassis.getY() + 8,
-                juce::jmax(0, chassis.getRight() - headBadgeRect.getRight() - 20),
-                chassis.getHeight() - 16);
-
-            if (!leftVents.isEmpty())
-                drawVentSlots(g, leftVents, chanColour);
-            if (!rightVents.isEmpty())
-                drawVentSlots(g, rightVents, chanColour);
-
             const auto badgeFloat = headBadgeRect.toFloat();
-            if (powerOn) {
-                juce::ColourGradient halo(chanColour.withAlpha(0.24f),
-                                          badgeFloat.getCentreX(),
-                                          badgeFloat.getCentreY(),
-                                          juce::Colours::transparentBlack,
-                                          badgeFloat.getCentreX(),
-                                          badgeFloat.getBottom() + 26.0f,
-                                          true);
-                g.setGradientFill(halo);
-                g.fillRoundedRectangle(badgeFloat.expanded(14.0f, 7.0f), 9.0f);
-            }
-
             juce::ColourGradient plateGrad(juce::Colour(0xff181a1f), badgeFloat.getX(), badgeFloat.getY(),
                                            juce::Colour(0xff090a0d), badgeFloat.getX(), badgeFloat.getBottom(), false);
             g.setGradientFill(plateGrad);
             g.fillRoundedRectangle(badgeFloat, 5.0f);
-
             g.setColour(chanColour.withAlpha(0.85f));
             g.drawRoundedRectangle(badgeFloat.reduced(0.6f), 5.0f, 1.2f);
 
-            const int logoFrameIdx = !powerOn ? 0 : (rageMode ? 2 : 1);
-            const auto titleRect = badgeFloat.reduced(16.0f, 10.0f).withTrimmedBottom(6.0f);
-
-            if (logoSprite.isValid()) {
-                const int w = logoSprite.getWidth();
-                const int h = logoSprite.getHeight();
-                juce::Image frame = logoSprite;
-
-                if (w > 0 && h >= 3) {
-                    const int frameH = h / 3;
-                    const int y = juce::jlimit(0, h - frameH, logoFrameIdx * frameH);
-                    const juce::Image cut = logoSprite.getClippedImage(juce::Rectangle<int>(0, y, w, frameH));
-                    if (cut.isValid())
-                        frame = cut;
-                }
-
-                g.drawImage(frame, titleRect, juce::RectanglePlacement::centred);
-            } else {
-                juce::GlyphArrangement glyphs;
-                const auto badgeFont = Roots96Ui::makeBadgeFont(38.0f);
-                glyphs.addJustifiedText(badgeFont,
-                                        "ROOTS-96",
-                                        titleRect.getX(),
-                                        titleRect.getY() + badgeFont.getAscent() - 2.0f,
-                                        titleRect.getWidth(),
-                                        juce::Justification::centred);
-                juce::Path titlePath;
-                glyphs.createPath(titlePath);
-
-                g.setColour(juce::Colour(0xf0000000));
-                g.fillPath(titlePath, juce::AffineTransform::translation(0.0f, 2.5f));
-                g.setColour(juce::Colour(0xfffff7e8));
-                g.fillPath(titlePath);
-            }
-
-            auto ledRect = badgeFloat;
-            const auto ledStrip = ledRect.removeFromBottom(3.0f).reduced(18.0f, 0.0f);
-            g.setColour(chanColour);
-            g.fillRoundedRectangle(ledStrip, 1.5f);
+            juce::GlyphArrangement glyphs;
+            const auto badgeFont = Roots96Ui::makeBadgeFont(38.0f);
+            glyphs.addJustifiedText(badgeFont, "ROOTS-96",
+                                    badgeFloat.getX() + 16.0f,
+                                    badgeFloat.getY() + badgeFont.getAscent() + 20.0f,
+                                    badgeFloat.getWidth() - 32.0f,
+                                    juce::Justification::centred);
+            juce::Path titlePath;
+            glyphs.createPath(titlePath);
+            g.setColour(juce::Colour(0xfffff7e8));
+            g.fillPath(titlePath);
         }
 
-        if (!presetPanelRect.isEmpty() && (!drawerActive || !presetPanelRect.intersects(irDrawerRect))) {
+        if (!presetPanelRect.isEmpty()
+            && (!irActive || !presetPanelRect.intersects(irDrawerRect))
+            && (!chaosActive || !presetPanelRect.intersects(chaosDrawerRect))) {
             const auto pf = presetPanelRect.toFloat();
             g.setColour(juce::Colour(0xf0101216));
             g.fillRoundedRectangle(pf, 4.0f);
             g.setColour(juce::Colour(0x30ffffff));
             g.drawRoundedRectangle(pf.reduced(0.6f), 4.0f, 1.0f);
-
             g.setColour(juce::Colour(0xffe6dfd0));
             g.setFont(Roots96Ui::makePanelFont(9.0f, true));
             g.drawText("PRESETS", presetPanelRect.getX() + 8, presetPanelRect.getY() + 4,
@@ -1466,18 +1817,20 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         g.setColour(juce::Colour(0x28ffffff));
         g.drawRect(stripBarRect.toFloat(), 1.0f);
 
-        g.setColour(juce::Colour(0xfff5ebd6));
-        g.setFont(Roots96Ui::makePanelFont(12.0f, true));
-        g.drawText("ROOTS-96", stripBarRect.getX() + 14, stripBarRect.getY() + 12, 110, 18,
-                   juce::Justification::centredLeft);
-        g.setColour(juce::Colour(0xff9c9587));
-        g.setFont(Roots96Ui::makePanelFont(8.5f));
-        g.drawText("CUSTOM AMPLIFIER PLATFORM", stripBarRect.getX() + 14, stripBarRect.getY() + 32, 165, 14,
-                   juce::Justification::centredLeft);
-
-        if (!toggles.empty()) {
-            drawToggleSwitch(g, toggles[0].bounds.toFloat(), "PWR", powerOn, chanColour);
+        if (!chaosButtonRect.isEmpty()) {
+            const bool chaosOn = getChoiceIndex("chaos_en", 0) > 0;
+            const bool active = chaosDrawerOpen || chaosOn;
+            g.setColour(active ? juce::Colour(0xff23262e) : juce::Colour(0xff141519));
+            g.fillRoundedRectangle(chaosButtonRect.toFloat(), 2.0f);
+            g.setColour(active ? chanColour.withAlpha(0.85f) : juce::Colour(0x28ffffff));
+            g.drawRoundedRectangle(chaosButtonRect.toFloat().reduced(0.6f), 2.0f, 1.0f);
+            g.setColour(active ? chanColour : juce::Colour(0xfff5ebd6));
+            g.setFont(Roots96Ui::makePanelFont(9.5f, true));
+            g.drawText(chaosOn ? "CHAOS: ON" : "CHAOS", chaosButtonRect, juce::Justification::centred);
         }
+
+        if (!toggles.empty())
+            drawToggleSwitch(g, toggles[0].bounds.toFloat(), "PWR", powerOn, chanColour);
 
         for (const auto& c : choices) {
             if (c.combo == nullptr)
@@ -1495,29 +1848,24 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                                                      ? getBoostCharColour(c.combo->getText(), chanColour)
                                                      : chanColour;
                 const bool active = (c.paramId == "channel") ? rageMode : (idx > 0);
-                const juce::String valText = c.combo->getText().toUpperCase();
-
                 g.setColour(active ? juce::Colour(0xff1e2026) : juce::Colour(0xff141519));
                 g.fillRoundedRectangle(r, 2.0f);
                 g.setColour(active ? plateColour.withAlpha(0.75f) : juce::Colour(0x28ffffff));
                 g.drawRoundedRectangle(r.reduced(0.6f), 2.0f, 1.0f);
-
                 g.setColour(active ? plateColour : juce::Colour(0xffd6cec0));
                 g.setFont(Roots96Ui::makePanelFont(9.5f, true));
-                g.drawFittedText(c.label + ": " + valText, r.reduced(4.0f, 1.0f).toNearestInt(),
-                                 juce::Justification::centred, 1);
+                g.drawFittedText(c.label + ": " + c.combo->getText().toUpperCase(),
+                                 r.reduced(4.0f, 1.0f).toNearestInt(), juce::Justification::centred, 1);
             }
         }
 
         if (!irButtonRect.isEmpty()) {
-            auto* irEnRaw = audioProcessor.apvts.getRawParameterValue("ir_en");
-            const bool irOn = irEnRaw != nullptr && irEnRaw->load() > 0.5f;
+            const bool irOn = getChoiceIndex("ir_en", 0) > 0;
             const bool active = irDrawerOpen || irOn;
-            const auto r = irButtonRect.toFloat();
             g.setColour(active ? juce::Colour(0xff23262e) : juce::Colour(0xff141519));
-            g.fillRoundedRectangle(r, 2.0f);
+            g.fillRoundedRectangle(irButtonRect.toFloat(), 2.0f);
             g.setColour(active ? chanColour.withAlpha(0.85f) : juce::Colour(0x28ffffff));
-            g.drawRoundedRectangle(r.reduced(0.6f), 2.0f, 1.0f);
+            g.drawRoundedRectangle(irButtonRect.toFloat().reduced(0.6f), 2.0f, 1.0f);
             g.setColour(active ? chanColour : juce::Colour(0xfff5ebd6));
             g.setFont(Roots96Ui::makePanelFont(9.5f, true));
             g.drawText(irOn ? "IR: ON" : "IR", irButtonRect, juce::Justification::centred);
@@ -1527,67 +1875,35 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     auto drawSection = [&](const juce::Rectangle<int>& rect, const juce::String& title) {
         if (rect.isEmpty())
             return;
-
         g.setColour(juce::Colour(0xff07080a));
         g.fillRect(rect);
-
-        if (plateDarkBgSprite.isValid()) {
-            juce::Graphics::ScopedSaveState s(g);
-            g.setOpacity(0.36f);
-            g.drawImage(plateDarkBgSprite, rect.toFloat(), juce::RectanglePlacement::stretchToFit);
-        }
-
-        g.setColour(juce::Colour(0xa8050608));
-        g.fillRect(rect);
-
         g.setColour(juce::Colour(0x24ffffff));
         g.drawRect(rect.toFloat(), 1.0f);
-
         g.setColour(juce::Colour(0xffd6cec0));
         g.setFont(Roots96Ui::makePanelFont(10.5f, true));
         g.drawText(title, rect.getX() + 14, rect.getY() + 7, rect.getWidth() - 28, 16,
                    juce::Justification::centredLeft);
-
-        if (dividerStripSprite.isValid()) {
-            juce::Graphics::ScopedSaveState s(g);
-            g.setOpacity(0.45f);
-            g.drawImage(Roots96Ui::extractStripFrame(dividerStripSprite, 0),
-                        juce::Rectangle<float>(static_cast<float>(rect.getX() + 10),
-                                               static_cast<float>(rect.getY() + 26),
-                                               static_cast<float>(rect.getWidth() - 20), 4.0f),
-                        juce::RectanglePlacement::stretchToFit);
-        }
     };
 
     drawSection(preampSectionRect, "01 // PREAMP & VOICING");
     drawSection(dynamicsSectionRect, "02 // DYNAMICS, AUTO-WAH & DYNAMIC PITCH");
 
-    if (screwStripSprite.isValid()) {
-        const int s = 12;
-        const juce::Point<int> corners[4] {
-            { 6, 6 },
-            { getWidth() - s - 6, 6 },
-            { 6, getHeight() - s - 6 },
-            { getWidth() - s - 6, getHeight() - s - 6 }
-        };
-        for (int i = 0; i < 4; ++i) {
-            g.drawImage(Roots96Ui::extractStripFrame(screwStripSprite, i),
-                        juce::Rectangle<float>(static_cast<float>(corners[i].x),
-                                               static_cast<float>(corners[i].y),
-                                               static_cast<float>(s), static_cast<float>(s)),
-                        juce::RectanglePlacement::centred);
-        }
-    }
-
     g.setFont(Roots96Ui::makePanelFont(9.5f, true));
     for (const auto& k : knobs) {
-        if (drawerActive && k.bounds.intersects(irDrawerRect))
+        if ((irActive && k.bounds.intersects(irDrawerRect))
+            || (chaosActive && k.bounds.intersects(chaosDrawerRect)))
             continue;
         const auto lbl = k.bounds.withY(k.bounds.getY() - 18).withHeight(14);
         g.setColour(juce::Colour(0xffe6dfd0));
         g.drawFittedText(k.label, lbl, juce::Justification::centred, 1);
     }
 
+    if (irActive || chaosActive) {
+        g.setColour(juce::Colours::black.withAlpha(0.50f * juce::jmax(irDrawerProgress, chaosDrawerProgress)));
+        g.fillRect(getLocalBounds());
+    }
+
+    paintChaosDrawer(g, chanColour);
     paintIrDrawer(g, chanColour);
 }
 
@@ -1624,7 +1940,9 @@ void Roots96AudioProcessorEditor::resized() {
 
     stripBarRect = area.removeFromTop(66);
     auto stripInner = stripBarRect.reduced(12, 8);
-    stripInner.removeFromLeft(174);
+
+    chaosButtonRect = stripInner.removeFromLeft(86);
+    stripInner.removeFromLeft(8);
 
     irButtonRect = stripInner.removeFromRight(78);
     stripInner.removeFromRight(8);
@@ -1685,5 +2003,5 @@ void Roots96AudioProcessorEditor::resized() {
     layoutRow(preampSectionRect, knobs, 0, 12);
     layoutRow(dynamicsSectionRect, knobs, 12, knobs.size() - 12);
 
-    layoutIrDrawer();
+    layoutDrawers();
 }
