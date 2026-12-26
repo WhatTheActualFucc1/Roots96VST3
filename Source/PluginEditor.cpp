@@ -58,8 +58,6 @@ Roots96AudioProcessorEditor::Roots96AudioProcessorEditor(Roots96AudioProcessor& 
     loadSprites();
     configureTooltips();
 
-    // Прячем нативные ComboBox/ToggleButton в полосе эффектов — рисуем их как единую JSFX-панель
-    // и переключаем параметры по клику в resized()/mouseDown.
     for (auto& t : toggles) {
         if (t.button)
             t.button->setVisible(false);
@@ -230,8 +228,8 @@ bool Roots96AudioProcessorEditor::isRageChannel(int channelIndex, const juce::St
 juce::Colour Roots96AudioProcessorEditor::getChannelColour(int channelIndex,
                                                            const juce::String& channelName) const {
     return isRageChannel(channelIndex, channelName)
-               ? juce::Colour(0xffff3b30) // Rage — красный
-               : juce::Colour(0xffe0b84c); // Jungle — жёлтый/золото
+               ? juce::Colour(0xffff3b30)
+               : juce::Colour(0xffe0b84c);
 }
 
 void Roots96AudioProcessorEditor::loadSprites() {
@@ -366,7 +364,7 @@ void Roots96AudioProcessorEditor::buildControls() {
 void Roots96AudioProcessorEditor::configureTooltips() {
     auto tipForParam = [](const juce::String& id, const juce::String& fallback) -> juce::String {
         if (id == "power")       return u8("Питание / байпас");
-        if (id == "channel")     return u8("Канал: Jungle (светлый, жёлтый LED) / Rage (чёрный, красный LED)");
+        if (id == "channel")     return u8("Канал: Jungle / Rage");
         if (id == "boost_en")    return u8("Входной бустер");
         if (id == "boost_char")  return u8("Характер бустера");
         if (id == "atk_step")    return u8("Шаг детектора атаки");
@@ -413,6 +411,58 @@ void Roots96AudioProcessorEditor::configureTooltips() {
                                  + " (" + juce::String(range.getStart(), 1) + ".."
                                  + juce::String(range.getEnd(), 1) + ")");
         }
+    }
+}
+
+void Roots96AudioProcessorEditor::mouseDown(const juce::MouseEvent& event) {
+    const auto pos = event.getPosition();
+
+    if (!toggles.empty() && toggles[0].button != nullptr && toggles[0].bounds.contains(pos)) {
+        auto* btn = toggles[0].button.get();
+        btn->setToggleState(!btn->getToggleState(), juce::sendNotificationSync);
+        repaint();
+        return;
+    }
+
+    for (auto& slot : choices) {
+        if (slot.combo == nullptr || !slot.bounds.contains(pos))
+            continue;
+
+        auto* choiceParam = dynamic_cast<juce::AudioParameterChoice*>(
+            audioProcessor.apvts.getParameter(slot.paramId));
+        const int numItems = slot.combo->getNumItems();
+        if (numItems <= 0)
+            return;
+
+        if (event.mods.isPopupMenu()) {
+            juce::PopupMenu menu;
+            for (int i = 0; i < numItems; ++i) {
+                const int itemId = i + 1;
+                menu.addItem(itemId, slot.combo->getItemText(i), true,
+                             slot.combo->getSelectedItemIndex() == i);
+            }
+
+            const auto targetBounds = slot.bounds;
+            menu.showMenuAsync(juce::PopupMenu::Options()
+                                   .withTargetComponent(this)
+                                   .withTargetScreenArea(localAreaToGlobal(targetBounds)),
+                               [this, &slot, choiceParam](int resultId) {
+                                   if (resultId <= 0)
+                                       return;
+                                   const int idx = resultId - 1;
+                                   slot.combo->setSelectedItemIndex(idx, juce::sendNotificationSync);
+                                   if (choiceParam != nullptr)
+                                       setChoiceIndex(slot.paramId.toRawUTF8(), idx);
+                                   repaint();
+                               });
+        } else {
+            const int nextIdx = (slot.combo->getSelectedItemIndex() + 1) % numItems;
+            slot.combo->setSelectedItemIndex(nextIdx, juce::sendNotificationSync);
+            if (choiceParam != nullptr)
+                setChoiceIndex(slot.paramId.toRawUTF8(), nextIdx);
+            repaint();
+        }
+        return;
     }
 }
 
@@ -474,7 +524,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     const juce::Colour chanColour = powerOn ? getChannelColour(channelIndex, channelName)
                                             : juce::Colour(0xff6b707a);
 
-    // 1. Единый лицевой шильдик «головы» во всю ширину (как на референсе)
     if (!headBannerRect.isEmpty()) {
         if (plateBgSprite.isValid()) {
             juce::Graphics::ScopedSaveState s(g);
@@ -526,36 +575,45 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             g.setColour(chanColour.withAlpha(0.92f));
             g.drawRoundedRectangle(headBadgeRect.toFloat().reduced(0.8f), 3.0f, 1.4f);
 
-            g.setFont(Roots96Ui::makePanelFont(10.5f, true));
-            g.drawText("CUSTOM SHOP // " + channelName.toUpperCase(),
-                       headBadgeRect.getX(), headBadgeRect.getY() + 8,
-                       headBadgeRect.getWidth(), 15, juce::Justification::centred);
+            if (logoSprite.isValid()) {
+                const auto logoArea = headBadgeRect.reduced(14, 10).toFloat();
+                g.drawImage(Roots96Ui::extractStripFrame(logoSprite, rageMode ? 1 : 0),
+                            logoArea, juce::RectanglePlacement::centred);
+            } else {
+                g.setColour(chanColour.withAlpha(0.95f));
+                g.setFont(Roots96Ui::makePanelFont(10.5f, true));
+                g.drawText("CUSTOM SHOP // " + channelName.toUpperCase(),
+                           headBadgeRect.getX(), headBadgeRect.getY() + 8,
+                           headBadgeRect.getWidth(), 15, juce::Justification::centred);
 
-            g.setColour(juce::Colour(0xfff7efe0));
-            g.setFont(Roots96Ui::makePanelFont(28.0f, true));
-            g.drawText("ROOTS-96",
-                       headBadgeRect.getX(), headBadgeRect.getY() + 24,
-                       headBadgeRect.getWidth(), 36, juce::Justification::centred);
+                const auto titleRect = juce::Rectangle<int>(
+                    headBadgeRect.getX(), headBadgeRect.getY() + 22,
+                    headBadgeRect.getWidth(), 40);
+
+                g.setFont(Roots96Ui::makeBadgeFont(32.0f));
+                g.setColour(juce::Colour(0xcc000000));
+                g.drawText("ROOTS-96", titleRect.translated(1, 2), juce::Justification::centred);
+
+                g.setColour(juce::Colour(0xfffff6e5));
+                g.drawText("ROOTS-96", titleRect, juce::Justification::centred);
+            }
 
             const auto ledStrip = headBadgeRect.toFloat().removeFromBottom(3.0f).reduced(10.0f, 0.0f);
             g.setColour(chanColour);
             g.fillRoundedRectangle(ledStrip, 1.5f);
         }
 
-        // Компактная плашка пресетов в правом верхнем углу решётки
         g.setColour(rageMode ? juce::Colour(0xffe6dfd0) : juce::Colour(0xfff5ebd6));
         g.setFont(Roots96Ui::makePanelFont(9.5f, true));
         g.drawText("PRESET", presetBox.getX(), presetBox.getY() - 15, 90, 14, juce::Justification::centredLeft);
     }
 
-    // 2. Единая металлическая панель эффектов в стиле JSFX (кнопки/индикаторы, без выпадающих квадратов)
     if (!stripBarRect.isEmpty()) {
         g.setColour(juce::Colour(0xf60b0c0f));
         g.fillRect(stripBarRect);
         g.setColour(juce::Colour(0x66d7b36a));
         g.drawRect(stripBarRect.toFloat(), 1.0f);
 
-        // Брэнд слева
         g.setColour(juce::Colour(0xfff5ebd6));
         g.setFont(Roots96Ui::makePanelFont(12.0f, true));
         g.drawText("ROOTS-96", stripBarRect.getX() + 14, stripBarRect.getY() + 7, 110, 18,
@@ -565,7 +623,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         g.drawText("CUSTOM AMPLIFIER PLATFORM", stripBarRect.getX() + 14, stripBarRect.getY() + 24, 150, 14,
                    juce::Justification::centredLeft);
 
-        // PWR + LED
         if (!toggles.empty()) {
             const auto r = toggles[0].bounds.toFloat();
             const juce::Rectangle<float> dot(r.getX() - 14.0f, r.getCentreY() - 4.0f, 8.0f, 8.0f);
@@ -581,7 +638,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             g.drawText("PWR", r, juce::Justification::centred);
         }
 
-        // Кнопки-переключатели режимов (как в JSFX)
         for (const auto& c : choices) {
             if (c.combo == nullptr)
                 continue;
@@ -602,7 +658,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         }
     }
 
-    // 3. Две тёмные секции ручек
     auto drawSection = [&](const juce::Rectangle<int>& rect, const juce::String& title) {
         if (rect.isEmpty())
             return;
@@ -684,7 +739,7 @@ void Roots96AudioProcessorEditor::resized() {
 
     stripBarRect = area.removeFromTop(46);
     auto stripInner = stripBarRect.reduced(12, 8);
-    stripInner.removeFromLeft(168); // место под логотип ROOTS-96
+    stripInner.removeFromLeft(168);
 
     if (!toggles.empty()) {
         const auto pwrRect = stripInner.removeFromLeft(66).withTrimmedLeft(14);
