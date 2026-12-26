@@ -46,15 +46,13 @@ inline juce::Font makePanelFont(float height, bool bold = false) {
 }
 
 inline juce::Font makeBadgeFont(float height) {
-    const juce::StringArray candidates { "Arial Black", "Bahnschrift", "Impact", "Segoe UI" };
-    const auto installed = juce::Font::findFonts();
+    const juce::StringArray candidates { "Bahnschrift", "Impact", "Segoe UI" };
+    const auto installed = juce::Font::findAllTypefaceNames();
     for (const auto& name : candidates) {
-        for (const auto& f : installed) {
-            if (f.getName().equalsIgnoreCase(name))
-                return juce::Font(juce::FontOptions(name, height, juce::Font::bold));
-        }
+        if (installed.contains(name, true))
+            return juce::Font(juce::FontOptions(name, height, juce::Font::bold));
     }
-    return juce::Font(juce::FontOptions("Arial", height, juce::Font::bold));
+    return juce::Font(juce::FontOptions("Bahnschrift", height, juce::Font::bold));
 }
 } // namespace Roots96Ui
 
