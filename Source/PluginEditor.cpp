@@ -7,10 +7,52 @@
 #endif
 
 namespace {
+juce::String normalizeResourceKey(const juce::String& s) {
+    return s.toLowerCase().removeCharacters("_- .");
+}
+
+#if ROOTS96_HAS_BINARY_ASSETS
+const char* resolveBinaryResourceName(const char* requestedName) {
+    if (requestedName == nullptr || *requestedName == '\0')
+        return nullptr;
+
+    int unusedSize = 0;
+    if (Roots96BinaryData::getNamedResource(requestedName, unusedSize) != nullptr)
+        return requestedName;
+
+    const juce::String targetKey = normalizeResourceKey(juce::String(requestedName));
+
+    for (int i = 0; i < Roots96BinaryData::namedResourceListSize; ++i) {
+        const char* candidate = Roots96BinaryData::namedResourceList[i];
+        if (candidate == nullptr)
+            continue;
+
+        if (normalizeResourceKey(juce::String(candidate)) == targetKey)
+            return candidate;
+    }
+
+    for (int i = 0; i < Roots96BinaryData::namedResourceListSize; ++i) {
+        const char* candidate = Roots96BinaryData::namedResourceList[i];
+        if (candidate == nullptr)
+            continue;
+
+        const juce::String key = normalizeResourceKey(juce::String(candidate));
+        if (key.contains(targetKey) || targetKey.contains(key))
+            return candidate;
+    }
+
+    return nullptr;
+}
+#endif
+
 juce::Image loadImageFromBinary(const char* resourceName) {
 #if ROOTS96_HAS_BINARY_ASSETS
+    const char* resolved = resolveBinaryResourceName(resourceName);
+    if (resolved == nullptr)
+        return {};
+
     int size = 0;
-    const char* data = Roots96BinaryData::getNamedResource(resourceName, size);
+    const char* data = Roots96BinaryData::getNamedResource(resolved, size);
     if (data != nullptr && size > 0) {
         const juce::Image img = juce::ImageFileFormat::loadFrom(data, static_cast<size_t>(size));
         if (img.isValid())
@@ -256,12 +298,12 @@ void Roots96AudioProcessorEditor::loadSprites() {
     backgroundSprite   = loadImageFromBinary("roots96_panel_bg_png");
     plateBgSprite      = loadImageFromBinary("roots96_plate_bg_png");
     plateDarkBgSprite  = loadImageFromBinary("roots96_plate_dark_bg_png");
-    logoSprite         = loadFirstValidImage({ "logo_strip_png", "roots96_logo_strip_png" });
+    logoSprite         = loadFirstValidImage({ "logo_strip_png", "roots96_logo_strip_png", "logo_strip" });
     logoBezelSprite    = loadImageFromBinary("roots96_logo_bezel_strip_png");
     dividerStripSprite = loadImageFromBinary("roots96_divider_strip_png");
     screwStripSprite   = loadImageFromBinary("roots96_screw_strip_png");
     ledStripSprite     = loadImageFromBinary("roots96_led_strip_png");
-    badgeStripSprite   = loadImageFromBinary("roots96_badge_strip_png");
+    badgeStripSprite   = loadFirstValidImage({ "badge_strip_png", "roots96_badge_strip_png" });
     atkFrameSprite     = loadImageFromBinary("roots96_atk_frame_png");
     boostFrameSprite   = loadImageFromBinary("roots96_boost_frame_png");
     meterFrameSprite   = loadImageFromBinary("roots96_meter_frame_strip_png");
@@ -665,16 +707,32 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                 g.fillRoundedRectangle(badgeFloat.expanded(14.0f, 7.0f), 9.0f);
             }
 
-            juce::ColourGradient plateGrad(juce::Colour(0xff1b1d22), badgeFloat.getX(), badgeFloat.getY(),
-                                           juce::Colour(0xff0b0c0f), badgeFloat.getX(), badgeFloat.getBottom(), false);
-            g.setGradientFill(plateGrad);
-            g.fillRoundedRectangle(badgeFloat, 5.0f);
+            const juce::Rectangle<int> titleRect(
+                headBadgeRect.getX() + 16,
+                headBadgeRect.getY() + 27,
+                headBadgeRect.getWidth() - 32,
+                headBadgeRect.getHeight() - 36);
 
-            g.setColour(juce::Colour(0x22ffffff));
-            g.drawRoundedRectangle(badgeFloat.reduced(1.5f), 4.2f, 1.0f);
+            if (badgeStripSprite.isValid()) {
+                const juce::Image badgeFrame = (badgeStripSprite.getHeight() > badgeStripSprite.getWidth())
+                    ? Roots96Ui::extractStripFrame(badgeStripSprite, rageMode ? 1 : 0, 2)
+                    : badgeStripSprite;
 
-            g.setColour(chanColour.withAlpha(0.88f));
-            g.drawRoundedRectangle(badgeFloat.reduced(0.6f), 5.0f, 1.3f);
+                g.drawImage(badgeFrame.isValid() ? badgeFrame : badgeStripSprite,
+                            badgeFloat,
+                            juce::RectanglePlacement::stretchToFit);
+            } else {
+                juce::ColourGradient plateGrad(juce::Colour(0xff1b1d22), badgeFloat.getX(), badgeFloat.getY(),
+                                               juce::Colour(0xff0b0c0f), badgeFloat.getX(), badgeFloat.getBottom(), false);
+                g.setGradientFill(plateGrad);
+                g.fillRoundedRectangle(badgeFloat, 5.0f);
+
+                g.setColour(juce::Colour(0x22ffffff));
+                g.drawRoundedRectangle(badgeFloat.reduced(1.5f), 4.2f, 1.0f);
+
+                g.setColour(chanColour.withAlpha(0.88f));
+                g.drawRoundedRectangle(badgeFloat.reduced(0.6f), 5.0f, 1.3f);
+            }
 
             g.setColour(chanColour.withAlpha(0.95f));
             g.setFont(Roots96Ui::makePanelFont(10.0f, true));
@@ -687,27 +745,33 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                                  static_cast<float>(headBadgeRect.getX() + 26),
                                  static_cast<float>(headBadgeRect.getRight() - 26));
 
-            const auto titleRect = juce::Rectangle<int>(
-                headBadgeRect.getX() + 16, headBadgeRect.getY() + 27,
-                headBadgeRect.getWidth() - 32, headBadgeRect.getHeight() - 36);
+            if (logoSprite.isValid()) {
+                const juce::Image logoFrame = (logoSprite.getHeight() > logoSprite.getWidth() * 2)
+                    ? Roots96Ui::extractStripFrame(logoSprite, rageMode ? 1 : 0, 2)
+                    : logoSprite;
 
-            juce::GlyphArrangement glyphs;
-            const auto badgeFont = Roots96Ui::makeBadgeFont(38.0f);
-            glyphs.addJustifiedText(badgeFont,
-                                    "ROOTS-96",
-                                    titleRect.toFloat().getX(),
-                                    titleRect.toFloat().getY() + badgeFont.getAscent() - 2.0f,
-                                    titleRect.toFloat().getWidth(),
-                                    juce::Justification::centred);
-            juce::Path titlePath;
-            glyphs.createPath(titlePath);
+                g.drawImage(logoFrame.isValid() ? logoFrame : logoSprite,
+                            titleRect.toFloat(),
+                            juce::RectanglePlacement::centred);
+            } else {
+                juce::GlyphArrangement glyphs;
+                const auto badgeFont = Roots96Ui::makeBadgeFont(38.0f);
+                glyphs.addJustifiedText(badgeFont,
+                                        "ROOTS-96",
+                                        titleRect.toFloat().getX(),
+                                        titleRect.toFloat().getY() + badgeFont.getAscent() - 2.0f,
+                                        titleRect.toFloat().getWidth(),
+                                        juce::Justification::centred);
+                juce::Path titlePath;
+                glyphs.createPath(titlePath);
 
-            g.setColour(juce::Colour(0xf0000000));
-            g.fillPath(titlePath, juce::AffineTransform::translation(0.0f, 2.5f));
-            g.setColour(juce::Colour(0xfffff7e8));
-            g.fillPath(titlePath);
-            g.setColour(chanColour.withAlpha(0.32f));
-            g.strokePath(titlePath, juce::PathStrokeType(0.7f));
+                g.setColour(juce::Colour(0xf0000000));
+                g.fillPath(titlePath, juce::AffineTransform::translation(0.0f, 2.5f));
+                g.setColour(juce::Colour(0xfffff7e8));
+                g.fillPath(titlePath);
+                g.setColour(chanColour.withAlpha(0.32f));
+                g.strokePath(titlePath, juce::PathStrokeType(0.7f));
+            }
 
             auto ledRect = badgeFloat;
             const auto ledStrip = ledRect.removeFromBottom(3.0f).reduced(18.0f, 0.0f);
