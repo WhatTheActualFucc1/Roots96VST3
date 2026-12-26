@@ -1,18 +1,22 @@
 #include "PluginEditor.h"
 
-namespace {
-juce::File findAssetsDirectory() {
-    const juce::File exeFile = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
-    const juce::File candidates[] = {
-        exeFile.getParentDirectory().getChildFile("Assets"),
-        exeFile.getParentDirectory().getParentDirectory().getChildFile("Assets"),
-        juce::File::getCurrentWorkingDirectory().getChildFile("Assets")
-    };
+#if ROOTS96_HAS_BINARY_ASSETS
+#include "BinaryData.h"
+#endif
 
-    for (const auto& dir : candidates) {
-        if (dir.isDirectory())
-            return dir;
+namespace {
+juce::Image loadImageFromBinary(const char* resourceName) {
+#if ROOTS96_HAS_BINARY_ASSETS
+    int size = 0;
+    const char* data = Roots96BinaryData::getNamedResource(resourceName, size);
+    if (data != nullptr && size > 0) {
+        const juce::Image img = juce::ImageFileFormat::loadFrom(data, static_cast<size_t>(size));
+        if (img.isValid())
+            return img;
     }
+#else
+    juce::ignoreUnused(resourceName);
+#endif
     return {};
 }
 } // namespace
@@ -43,21 +47,9 @@ Roots96AudioProcessorEditor::~Roots96AudioProcessorEditor() {
 }
 
 void Roots96AudioProcessorEditor::loadSprites() {
-    const juce::File assetsDir = findAssetsDirectory();
-    if (assetsDir.isDirectory()) {
-        auto loadPng = [&](const char* name, juce::Image& target) {
-            const juce::File file = assetsDir.getChildFile(name);
-            if (file.existsAsFile()) {
-                const juce::Image img = juce::ImageFileFormat::loadFrom(file);
-                if (img.isValid())
-                    target = img;
-            }
-        };
-
-        loadPng("background.png", backgroundSprite);
-        loadPng("knob.png", knobSprite);
-        loadPng("toggle.png", toggleSprite);
-    }
+    backgroundSprite = loadImageFromBinary("background_png");
+    knobSprite = loadImageFromBinary("knob_png");
+    toggleSprite = loadImageFromBinary("toggle_png");
 
     if (knobSprite.isValid() || toggleSprite.isValid()) {
         spriteLookAndFeel = std::make_unique<SpriteLookAndFeel>(knobSprite, toggleSprite);
