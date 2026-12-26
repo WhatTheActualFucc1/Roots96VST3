@@ -21,31 +21,34 @@ juce::Image loadImageFromBinary(const char* resourceName) {
     return {};
 }
 
-constexpr std::array<Roots96AudioProcessorEditor::FactoryPreset, 4> kFactoryPresets {{
-    // 1. Groove (из JSFX — плотный кач и читаемая середина на канале Jungle)
-    { "Groove", 0, 1, 0, 2, 0, 0, 0,
-      5.0f, 6.5f, 5.5f, 6.5f, 7.2f, 5.8f, 5.2f, 6.0f, 6.2f, 4.5f, 5.0f, 5.5f,
-      6.2f, 5.5f, 5.8f, 5.2f, 4.8f, 4.0f, 3.0f,
-      4.5f, 5.0f, 5.5f, 5.0f, 5.5f, 3.0f, 3.5f, 2.0f },
+const std::array<Roots96AudioProcessorEditor::FactoryPreset, 4>& getFactoryPresets() {
+    static const std::array<Roots96AudioProcessorEditor::FactoryPreset, 4> presets {{
+        // 1. Groove (плотный кач и читаемая середина на канале Jungle)
+        { "Groove", 0, 1, 0, 2, 0, 0, 0,
+          5.0f, 6.5f, 5.5f, 6.5f, 7.2f, 5.8f, 5.2f, 6.0f, 6.2f, 4.5f, 5.0f, 5.5f,
+          6.2f, 5.5f, 5.8f, 5.2f, 4.8f, 4.0f, 3.0f,
+          4.5f, 5.0f, 5.5f, 5.0f, 5.5f, 3.0f, 3.5f, 2.0f },
 
-    // 2. Jungle Modern (светлая панель, быстрая атака)
-    { "Jungle Modern", 0, 1, 0, 3, 0, 0, 0,
-      5.2f, 6.0f, 6.0f, 6.0f, 6.0f, 6.5f, 6.0f, 5.0f, 6.8f, 4.0f, 6.5f, 5.5f,
-      5.5f, 5.0f, 6.2f, 5.8f, 5.2f, 4.2f, 2.8f,
-      4.0f, 4.8f, 5.2f, 4.5f, 5.0f, 2.0f, 2.5f, 1.5f },
+        // 2. Jungle Modern (светлая панель, быстрая атака)
+        { "Jungle Modern", 0, 1, 0, 3, 0, 0, 0,
+          5.2f, 6.0f, 6.0f, 6.0f, 6.0f, 6.5f, 6.0f, 5.0f, 6.8f, 4.0f, 6.5f, 5.5f,
+          5.5f, 5.0f, 6.2f, 5.8f, 5.2f, 4.2f, 2.8f,
+          4.0f, 4.8f, 5.2f, 4.5f, 5.0f, 2.0f, 2.5f, 1.5f },
 
-    // 3. Rage Chaos (чёрная панель, красный LED, активный питч/хаос)
-    { "Rage Chaos", 1, 1, 0, 4, 1, 1, 1,
-      5.8f, 8.2f, 4.2f, 8.5f, 7.5f, 7.2f, 6.8f, 7.8f, 7.0f, 5.5f, 6.0f, 5.5f,
-      6.5f, 4.8f, 6.8f, 6.4f, 6.0f, 5.2f, 2.5f,
-      6.5f, 6.0f, 6.2f, 7.2f, 7.8f, 6.5f, 7.5f, 7.0f },
+        // 3. Rage Chaos (чёрная панель, красный LED, активный питч/хаос)
+        { "Rage Chaos", 1, 1, 0, 4, 1, 1, 1,
+          5.8f, 8.2f, 4.2f, 8.5f, 7.5f, 7.2f, 6.8f, 7.8f, 7.0f, 5.5f, 6.0f, 5.5f,
+          6.5f, 4.8f, 6.8f, 6.4f, 6.0f, 5.2f, 2.5f,
+          6.5f, 6.0f, 6.2f, 7.2f, 7.8f, 6.5f, 7.5f, 7.0f },
 
-    // 4. Noise Panic (максимальный транзиентный срыв и bitcrush)
-    { "Noise Panic", 1, 1, 0, 4, 0, 1, 1,
-      6.0f, 7.5f, 3.8f, 9.0f, 6.5f, 8.0f, 7.5f, 8.2f, 6.5f, 6.0f, 5.8f, 5.5f,
-      5.8f, 4.2f, 7.2f, 6.0f, 6.5f, 5.8f, 2.2f,
-      7.2f, 6.5f, 6.0f, 6.0f, 8.5f, 5.0f, 8.8f, 9.0f }
-}};
+        // 4. Noise Panic (максимальный транзиентный срыв и bitcrush)
+        { "Noise Panic", 1, 1, 0, 4, 0, 1, 1,
+          6.0f, 7.5f, 3.8f, 9.0f, 6.5f, 8.0f, 7.5f, 8.2f, 6.5f, 6.0f, 5.8f, 5.5f,
+          5.8f, 4.2f, 7.2f, 6.0f, 6.5f, 5.8f, 2.2f,
+          7.2f, 6.5f, 6.0f, 6.0f, 8.5f, 5.0f, 8.8f, 9.0f }
+    }};
+    return presets;
+}
 } // namespace
 
 Roots96AudioProcessorEditor::Roots96AudioProcessorEditor(Roots96AudioProcessor& p)
@@ -83,9 +86,10 @@ Roots96AudioProcessorEditor::~Roots96AudioProcessorEditor() {
 }
 
 void Roots96AudioProcessorEditor::buildPresetBar() {
+    const auto& presets = getFactoryPresets();
     presetBox.clear(juce::dontSendNotification);
-    for (size_t i = 0; i < kFactoryPresets.size(); ++i) {
-        presetBox.addItem(kFactoryPresets[i].name, static_cast<int>(i + 1));
+    for (size_t i = 0; i < presets.size(); ++i) {
+        presetBox.addItem(presets[i].name, static_cast<int>(i + 1));
     }
     presetBox.setSelectedId(1, juce::dontSendNotification);
     presetBox.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff141519));
@@ -124,10 +128,11 @@ void Roots96AudioProcessorEditor::setChoiceIndex(const char* paramId, int index)
 }
 
 void Roots96AudioProcessorEditor::applyFactoryPreset(int presetIndex) {
-    if (presetIndex < 0 || presetIndex >= static_cast<int>(kFactoryPresets.size()))
+    const auto& presets = getFactoryPresets();
+    if (presetIndex < 0 || presetIndex >= static_cast<int>(presets.size()))
         return;
 
-    const auto& pr = kFactoryPresets[static_cast<size_t>(presetIndex)];
+    const auto& pr = presets[static_cast<size_t>(presetIndex)];
 
     setChoiceIndex("channel", pr.channelIdx);
     setChoiceIndex("boost_en", pr.boostEnIdx);
@@ -571,7 +576,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             g.fillRoundedRectangle(ledStrip, 2.0f);
         }
 
-        // Подпись над панелью пресетов справа в шапке
         const auto presetLabelRect = juce::Rectangle<int>(
             headBannerRect.getRight() - 236, headBannerRect.getY() + 10, 220, 16);
         g.setColour(rageMode ? juce::Colour(0xfff7efe0) : juce::Colour(0xff141519));
