@@ -1014,7 +1014,7 @@ void Roots96AudioProcessorEditor::buildControls() {
 }
 
 void Roots96AudioProcessorEditor::buildIrDrawerControls() {
-    const struct { const char* id; const char* lbl; } defs[] {
+    const struct { const char* paramId; const char* label; } defs[] {
         { "ir_mix", "MIX" },
         { "ir_trim", "TRIM" },
         { "ir_hpf",  "HPF" },
@@ -1023,8 +1023,8 @@ void Roots96AudioProcessorEditor::buildIrDrawerControls() {
 
     for (const auto& d : defs) {
         IrKnob k;
-        k.paramId = d.id;
-        k.label = d.lbl;
+        k.paramId = d.paramId;
+        k.label = d.label;
 
         k.slider = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag,
                                                   juce::Slider::TextBoxBelow);
@@ -1037,25 +1037,31 @@ void Roots96AudioProcessorEditor::buildIrDrawerControls() {
 
         addChildComponent(*k.slider);
         k.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
-            audioProcessor.apvts, d.id, *k.slider);
+            audioProcessor.apvts, d.paramId, *k.slider);
 
         irKnobs.push_back(std::move(k));
     }
 }
 
 void Roots96AudioProcessorEditor::buildChaosDrawerControls() {
-    const ChaosKnob defs[] {
-        { "chaos_panic",  "PANIC",   0.0f,  10.0f,   0.0f, nullptr, nullptr, {} },
-        { "chaos_amount", "CHAOS",   0.0f,  10.0f,   0.0f, nullptr, nullptr, {} },
-        { "chaos_speed",  "SPEED",   0.0f,  10.0f,   2.5f, nullptr, nullptr, {} },
-        { "chaos_rise",   "RISE",    0.0f,  10.0f,   1.0f, nullptr, nullptr, {} },
-        { "chaos_mix",    "DRY/WET", 0.0f, 100.0f, 100.0f, nullptr, nullptr, {} },
-        { "chaos_out",    "OUTPUT", -12.0f,  12.0f,   0.0f, nullptr, nullptr, {} }
+    const struct {
+        const char* paramId;
+        const char* label;
+        float minVal;
+        float maxVal;
+        float defaultVal;
+    } defs[] {
+        { "chaos_panic",  "PANIC",   0.0f,  10.0f,   0.0f },
+        { "chaos_amount", "CHAOS",   0.0f,  10.0f,   0.0f },
+        { "chaos_speed",  "SPEED",   0.0f,  10.0f,   2.5f },
+        { "chaos_rise",   "RISE",    0.0f,  10.0f,   1.0f },
+        { "chaos_mix",    "DRY/WET", 0.0f, 100.0f, 100.0f },
+        { "chaos_out",    "OUTPUT", -12.0f,  12.0f,   0.0f }
     };
 
     for (const auto& d : defs) {
         ChaosKnob k;
-        k.paramId = d.id;
+        k.paramId = d.paramId;
         k.label = d.label;
         k.minVal = d.minVal;
         k.maxVal = d.maxVal;
