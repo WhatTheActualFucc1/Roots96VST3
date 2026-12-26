@@ -21,31 +21,35 @@ juce::Image loadImageFromBinary(const char* resourceName) {
     return {};
 }
 
+juce::String u8(const char* s) {
+    return juce::String::fromUTF8(s);
+}
+
 const std::array<Roots96AudioProcessorEditor::FactoryPreset, 4>& getFactoryPresets() {
     static const std::array<Roots96AudioProcessorEditor::FactoryPreset, 4> presets {{
-        // 1. Groove (плотный кач и читаемая середина на канале Jungle)
+        // 1. Groove
         { "Groove", 0, 1, 0, 2, 0, 0, 0,
           5.0f, 6.5f, 5.5f, 6.5f, 7.2f, 5.8f, 5.2f, 6.0f, 6.2f, 4.5f, 5.0f, 5.5f,
           6.2f, 5.5f, 5.8f, 5.2f, 4.8f, 4.0f, 3.0f,
           4.5f, 5.0f, 5.5f, 5.0f, 5.5f, 3.0f, 3.5f, 2.0f },
 
-        // 2. Jungle Modern (светлая панель, быстрая атака)
-        { "Jungle Modern", 0, 1, 0, 3, 0, 0, 0,
-          5.2f, 6.0f, 6.0f, 6.0f, 6.0f, 6.5f, 6.0f, 5.0f, 6.8f, 4.0f, 6.5f, 5.5f,
-          5.5f, 5.0f, 6.2f, 5.8f, 5.2f, 4.2f, 2.8f,
-          4.0f, 4.8f, 5.2f, 4.5f, 5.0f, 2.0f, 2.5f, 1.5f },
+        // 2. Wah Lead
+        { "Wah Lead", 0, 1, 1, 3, 1, 0, 0,
+          5.4f, 7.2f, 5.8f, 6.8f, 6.2f, 7.0f, 5.8f, 6.6f, 6.0f, 4.2f, 6.5f, 5.8f,
+          5.4f, 6.4f, 6.8f, 6.0f, 4.5f, 3.8f, 2.5f,
+          5.5f, 5.8f, 6.2f, 8.0f, 7.5f, 7.2f, 3.0f, 2.5f },
 
-        // 3. Rage Chaos (чёрная панель, красный LED, активный питч/хаос)
-        { "Rage Chaos", 1, 1, 0, 4, 1, 1, 1,
-          5.8f, 8.2f, 4.2f, 8.5f, 7.5f, 7.2f, 6.8f, 7.8f, 7.0f, 5.5f, 6.0f, 5.5f,
-          6.5f, 4.8f, 6.8f, 6.4f, 6.0f, 5.2f, 2.5f,
-          6.5f, 6.0f, 6.2f, 7.2f, 7.8f, 6.5f, 7.5f, 7.0f },
+        // 3. Drop Octave
+        { "Drop Octave", 1, 1, 0, 4, 0, 1, 0,
+          5.8f, 8.0f, 4.5f, 8.2f, 8.4f, 6.8f, 7.4f, 7.5f, 7.2f, 5.2f, 5.8f, 5.5f,
+          7.0f, 5.0f, 6.0f, 6.0f, 5.8f, 5.0f, 2.2f,
+          6.5f, 6.0f, 5.8f, 5.0f, 6.0f, 2.0f, 6.5f, 6.0f },
 
-        // 4. Noise Panic (максимальный транзиентный срыв и bitcrush)
-        { "Noise Panic", 1, 1, 0, 4, 0, 1, 1,
-          6.0f, 7.5f, 3.8f, 9.0f, 6.5f, 8.0f, 7.5f, 8.2f, 6.5f, 6.0f, 5.8f, 5.5f,
-          5.8f, 4.2f, 7.2f, 6.0f, 6.5f, 5.8f, 2.2f,
-          7.2f, 6.5f, 6.0f, 6.0f, 8.5f, 5.0f, 8.8f, 9.0f }
+        // 4. Initial
+        { "Initial", 0, 0, 0, 0, 0, 0, 0,
+          5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f,
+          5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 3.0f, 2.5f,
+          5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 0.0f, 5.0f, 0.0f }
     }};
     return presets;
 }
@@ -92,13 +96,13 @@ void Roots96AudioProcessorEditor::buildPresetBar() {
         presetBox.addItem(presets[i].name, static_cast<int>(i + 1));
     }
     presetBox.setSelectedId(1, juce::dontSendNotification);
-    presetBox.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff141519));
+    presetBox.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff131418));
     presetBox.setColour(juce::ComboBox::textColourId, juce::Colour(0xfff7efe0));
-    presetBox.setColour(juce::ComboBox::outlineColourId, juce::Colour(0xffe0b84c));
-    presetBox.setTooltip("Пресеты из JSFX (Groove, Jungle Modern, Rage Chaos, Noise Panic)");
+    presetBox.setColour(juce::ComboBox::outlineColourId, juce::Colour(0x88d7b36a));
+    presetBox.setTooltip(u8("JSFX пресеты: Groove, Wah Lead, Drop Octave, Initial"));
     addAndMakeVisible(presetBox);
 
-    applyPresetButton.setTooltip("Применить выбранный JSFX-пресет к параметрам плагина");
+    applyPresetButton.setTooltip(u8("Загрузить выбранный пресет"));
     applyPresetButton.onClick = [this]() {
         const int id = presetBox.getSelectedId();
         if (id > 0)
@@ -319,9 +323,9 @@ void Roots96AudioProcessorEditor::buildControls() {
                 audioProcessor.apvts.getParameter(paramId))) {
             slot.combo->addItemList(param->choices, 1);
         }
-        slot.combo->setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff1b1c20));
+        slot.combo->setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff131418));
         slot.combo->setColour(juce::ComboBox::textColourId, juce::Colour(0xfff2ece1));
-        slot.combo->setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff5b4b2b));
+        slot.combo->setColour(juce::ComboBox::outlineColourId, juce::Colour(0x55d7b36a));
 
         addAndMakeVisible(*slot.combo);
         slot.attachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
@@ -373,59 +377,59 @@ void Roots96AudioProcessorEditor::buildControls() {
 
 void Roots96AudioProcessorEditor::configureTooltips() {
     auto tipForParam = [](const juce::String& id, const juce::String& fallback) -> juce::String {
-        if (id == "power")       return "Общий байпас / питание усилителя";
-        if (id == "channel")     return "Канал: Jungle (светлая панель, жёлтый LED) или Rage (чёрная панель, красный LED)";
-        if (id == "boost_en")    return "Включение входного бустера перед каскадами";
-        if (id == "boost_char")  return "Характер бустера (плотность, срез низа, агрессия)";
-        if (id == "atk_step")    return "Шаг транзиентного детектора атаки";
-        if (id == "wah_en")      return "Авто-квакушка (envelope filter)";
-        if (id == "oct_en")      return "Октавер / суб-гармоники";
-        if (id == "ps_en")       return "Динамический питч-шифтер / шум (в духе Noise)";
+        if (id == "power")       return u8("Питание / байпас");
+        if (id == "channel")     return u8("Канал: Jungle (светлый, жёлтый LED) / Rage (чёрный, красный LED)");
+        if (id == "boost_en")    return u8("Входной бустер");
+        if (id == "boost_char")  return u8("Характер бустера");
+        if (id == "atk_step")    return u8("Шаг детектора атаки");
+        if (id == "wah_en")      return u8("Авто-квакушка");
+        if (id == "oct_en")      return u8("Октавер");
+        if (id == "ps_en")       return u8("Питч-хаос / шум");
 
-        if (id == "input_trim")  return "Входной трим — уровень сигнала до преампа";
-        if (id == "preamp_gain") return "Гейн преампа — насыщение и сустейн";
-        if (id == "headroom")    return "Запас по перегрузке каскадов до клиппинга";
-        if (id == "grind")       return "Зерно и жёсткая верхняя середина";
-        if (id == "thump")       return "Кач и плотность суб-низа";
-        if (id == "bite")        return "Атака медиатора и читаемость";
-        if (id == "clank")       return "Металлический щелчок струн / бас-клик";
-        if (id == "mid_roar")    return "Рёв нижней/средней середины";
-        if (id == "tight")       return "Подрезка лишнего низа для быстрых риффов";
-        if (id == "amp_sag")     return "Просадка питания (компрессия на атаке)";
-        if (id == "air")         return "Воздух и открытость самых верхов";
-        if (id == "output")      return "Выходной уровень плагина";
+        if (id == "input_trim")  return u8("Входной уровень");
+        if (id == "preamp_gain") return u8("Гейн преампа");
+        if (id == "headroom")    return u8("Запас по перегрузке");
+        if (id == "grind")       return u8("Зерно и верхняя середина");
+        if (id == "thump")       return u8("Кач и суб-низ");
+        if (id == "bite")        return u8("Атака медиатора");
+        if (id == "clank")       return u8("Щелчок струн");
+        if (id == "mid_roar")    return u8("Рёв середины");
+        if (id == "tight")       return u8("Подрезка низа");
+        if (id == "amp_sag")     return u8("Просадка питания");
+        if (id == "air")         return u8("Воздух ВЧ");
+        if (id == "output")      return u8("Выходной уровень");
 
-        if (id == "bass")        return "Низкие частоты эквалайзера";
-        if (id == "mid")         return "Средние частоты эквалайзера";
-        if (id == "treble")      return "Высокие частоты эквалайзера";
-        if (id == "presence")    return "Присутствие в оконечнике";
-        if (id == "low_mid_cut") return "Вырез гудящей нижней середины";
-        if (id == "gate_thr")    return "Порог срабатывания гейта";
-        if (id == "gate_rel")    return "Время отпускания гейта";
+        if (id == "bass")        return u8("Низкие частоты");
+        if (id == "mid")         return u8("Средние частоты");
+        if (id == "treble")      return u8("Высокие частоты");
+        if (id == "presence")    return u8("Присутствие");
+        if (id == "low_mid_cut") return u8("Вырез нижней середины");
+        if (id == "gate_thr")    return u8("Порог гейта");
+        if (id == "gate_rel")    return u8("Релиз гейта");
 
-        if (id == "boost_drv")   return "Перегруз бустера";
-        if (id == "boost_lvl")   return "Громкость бустера";
-        if (id == "boost_tone")  return "Тембр бустера";
-        if (id == "wah_sens")    return "Чувствительность авто-wah к атаке";
-        if (id == "wah_peak")    return "Резонансный пик фильтра wah";
-        if (id == "wah_mix")     return "Подмес авто-wah к сигналу";
-        if (id == "ps_sens")     return "Чувствительность питч/шум-триггера к транзиентам";
-        if (id == "ps_depth")    return "Глубина сдвига питча и хаоса";
+        if (id == "boost_drv")   return u8("Драйв бустера");
+        if (id == "boost_lvl")   return u8("Уровень бустера");
+        if (id == "boost_tone")  return u8("Тембр бустера");
+        if (id == "wah_sens")    return u8("Чувствительность wah");
+        if (id == "wah_peak")    return u8("Пик фильтра wah");
+        if (id == "wah_mix")     return u8("Подмес wah");
+        if (id == "ps_sens")     return u8("Чувствительность питча");
+        if (id == "ps_depth")    return u8("Глубина питч-хаоса");
         return fallback;
     };
 
     for (auto& t : toggles) {
         if (t.button)
-            t.button->setTooltip(t.label + " — " + tipForParam(t.paramId, t.label));
+            t.button->setTooltip(t.label + ": " + tipForParam(t.paramId, t.label));
     }
     for (auto& c : choices) {
         if (c.combo)
-            c.combo->setTooltip(c.label + " — " + tipForParam(c.paramId, c.label));
+            c.combo->setTooltip(c.label + ": " + tipForParam(c.paramId, c.label));
     }
     for (auto& k : knobs) {
         if (k.slider) {
             const auto range = k.slider->getRange();
-            k.slider->setTooltip(k.label + " — " + tipForParam(k.paramId, k.label)
+            k.slider->setTooltip(k.label + ": " + tipForParam(k.paramId, k.label)
                                  + " (" + juce::String(range.getStart(), 1) + ".."
                                  + juce::String(range.getEnd(), 1) + ")");
         }
@@ -457,16 +461,6 @@ void Roots96AudioProcessorEditor::drawSpriteFallbackBackground(juce::Graphics& g
                              juce::Colour(0xff0b0c0e), 0.0f, static_cast<float>(getHeight()), false);
     g.setGradientFill(grad);
     g.fillAll();
-
-    juce::String status = "NO BINARY ASSETS";
-#if ROOTS96_HAS_BINARY_ASSETS
-    status = juce::String("BG:") + (backgroundSprite.isValid() ? "OK" : "FAIL")
-           + " KNOB:" + (knobSprite.isValid() ? "OK" : "FAIL")
-           + " TOG:" + (toggleSprite.isValid() ? "OK" : "FAIL");
-#endif
-    g.setColour(juce::Colour(0xffe0b84c));
-    g.setFont(Roots96Ui::makePanelFont(13.0f, true));
-    g.drawText(status, 24, 18, 420, 20, juce::Justification::centredLeft);
 }
 
 void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
@@ -580,18 +574,24 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             headBannerRect.getRight() - 236, headBannerRect.getY() + 10, 220, 16);
         g.setColour(rageMode ? juce::Colour(0xfff7efe0) : juce::Colour(0xff141519));
         g.setFont(Roots96Ui::makePanelFont(10.0f, true));
-        g.drawText("JSFX PRESETS", presetLabelRect, juce::Justification::centredLeft);
+        g.drawText("PRESETS", presetLabelRect, juce::Justification::centredLeft);
     }
 
+    // Единая металлическая планка эффектов в стиле JSFX
     if (!stripBarRect.isEmpty()) {
-        if (plateDarkBgSprite.isValid()) {
-            g.drawImage(plateDarkBgSprite, stripBarRect.toFloat(), juce::RectanglePlacement::stretchToFit);
-        } else {
-            g.setColour(juce::Colour(0xdd101114));
-            g.fillRect(stripBarRect);
-        }
-        g.setColour(chanColour.withAlpha(0.7f));
+        g.setColour(juce::Colour(0xf00e0f12));
+        g.fillRect(stripBarRect);
+        g.setColour(chanColour.withAlpha(0.55f));
         g.drawRect(stripBarRect.toFloat(), 1.0f);
+
+        // Тонкие вертикальные разделители между блоками внутри планки
+        for (size_t i = 1; i < choices.size(); ++i) {
+            const float x = static_cast<float>(choices[i].bounds.getX() - 4);
+            g.setColour(juce::Colour(0x28ffffff));
+            g.drawVerticalLine(static_cast<int>(x),
+                               static_cast<float>(stripBarRect.getY() + 8),
+                               static_cast<float>(stripBarRect.getBottom() - 8));
+        }
     }
 
     auto drawSection = [&](const juce::Rectangle<int>& rect, const juce::String& title) {
@@ -675,8 +675,8 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
 
     g.setFont(Roots96Ui::makePanelFont(10.0f, true));
     for (const auto& c : choices) {
-        const auto lbl = c.bounds.withY(c.bounds.getY() - 16).withHeight(14);
-        g.setColour(chanColour.withAlpha(0.95f));
+        const auto lbl = c.bounds.withY(c.bounds.getY() - 15).withHeight(13);
+        g.setColour(juce::Colour(0xffd7c8a8));
         g.drawFittedText(c.label, lbl, juce::Justification::centred, 1);
     }
 
@@ -709,11 +709,11 @@ void Roots96AudioProcessorEditor::resized() {
 
     area.removeFromTop(8);
 
-    stripBarRect = area.removeFromTop(58);
-    auto stripInner = stripBarRect.reduced(10, 6);
+    stripBarRect = area.removeFromTop(54);
+    auto stripInner = stripBarRect.reduced(10, 5);
 
     if (!toggles.empty() && toggles[0].button) {
-        auto pwrRect = stripInner.removeFromLeft(96).reduced(2, 6);
+        auto pwrRect = stripInner.removeFromLeft(90).reduced(2, 6);
         toggles[0].bounds = pwrRect;
         toggles[0].button->setBounds(pwrRect);
     }
@@ -727,7 +727,7 @@ void Roots96AudioProcessorEditor::resized() {
                 stripInner.getX() + static_cast<int>(i) * colW + 4,
                 stripInner.getY() + 16,
                 juce::jmax(56, colW - 8),
-                juce::jmax(24, stripInner.getHeight() - 18));
+                juce::jmax(22, stripInner.getHeight() - 18));
             choices[i].bounds = r;
             if (choices[i].combo)
                 choices[i].combo->setBounds(r);
