@@ -41,13 +41,8 @@ inline juce::Image extractStripFrame(const juce::Image& strip, int frameIndex, i
 }
 
 inline juce::Font makePanelFont(float height, bool bold = false) {
-    const juce::StringArray preferred { "Bahnschrift", "Consolas", "Arial" };
-    for (const auto& name : preferred) {
-        if (juce::Font::findFonts().contains(name) || name == "Arial") {
-            return juce::Font(juce::FontOptions(name, height, bold ? juce::Font::bold : juce::Font::plain));
-        }
-    }
-    return juce::Font(juce::FontOptions(height, bold ? juce::Font::bold : juce::Font::plain));
+    return juce::Font(juce::FontOptions("Bahnschrift", height,
+                                        bold ? juce::Font::bold : juce::Font::plain));
 }
 } // namespace Roots96Ui
 
@@ -183,37 +178,6 @@ private:
 class Roots96AudioProcessorEditor final : public juce::AudioProcessorEditor,
                                          private juce::Timer {
 public:
-    explicit Roots96AudioProcessorEditor(Roots96AudioProcessor&);
-    ~Roots96AudioProcessorEditor() override;
-
-    void paint(juce::Graphics&) override;
-    void resized() override;
-
-private:
-    struct KnobSlot {
-        juce::String paramId;
-        juce::String label;
-        juce::Rectangle<int> bounds;
-        std::unique_ptr<juce::Slider> slider;
-        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
-    };
-
-    struct ChoiceSlot {
-        juce::String paramId;
-        juce::String label;
-        juce::Rectangle<int> bounds;
-        std::unique_ptr<juce::ComboBox> combo;
-        std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment;
-    };
-
-    struct ToggleSlot {
-        juce::String paramId;
-        juce::String label;
-        juce::Rectangle<int> bounds;
-        std::unique_ptr<juce::ToggleButton> button;
-        std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attachment;
-    };
-
     struct FactoryPreset {
         const char* name;
         int channelIdx;
@@ -250,6 +214,37 @@ private:
         float wahMix;
         float psSens;
         float psDepth;
+    };
+
+    explicit Roots96AudioProcessorEditor(Roots96AudioProcessor&);
+    ~Roots96AudioProcessorEditor() override;
+
+    void paint(juce::Graphics&) override;
+    void resized() override;
+
+private:
+    struct KnobSlot {
+        juce::String paramId;
+        juce::String label;
+        juce::Rectangle<int> bounds;
+        std::unique_ptr<juce::Slider> slider;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
+    };
+
+    struct ChoiceSlot {
+        juce::String paramId;
+        juce::String label;
+        juce::Rectangle<int> bounds;
+        std::unique_ptr<juce::ComboBox> combo;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment;
+    };
+
+    struct ToggleSlot {
+        juce::String paramId;
+        juce::String label;
+        juce::Rectangle<int> bounds;
+        std::unique_ptr<juce::ToggleButton> button;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attachment;
     };
 
     Roots96AudioProcessor& audioProcessor;
