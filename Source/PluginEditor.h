@@ -41,7 +41,8 @@ inline juce::Image extractStripFrame(const juce::Image& strip, int frameIndex, i
 }
 
 inline juce::Font makePanelFont(float height, bool bold = false) {
-    return juce::Font(juce::FontOptions("Bahnschrift", height,
+    // Используем шрифт с гарантированной кириллицей и чистым рендером в JUCE/MSVC
+    return juce::Font(juce::FontOptions("Segoe UI", height,
                                         bold ? juce::Font::bold : juce::Font::plain));
 }
 } // namespace Roots96Ui
@@ -92,40 +93,35 @@ public:
                     juce::RectanglePlacement::centred);
     }
 
+    // Чистая металлическая плашка в стиле JSFX без «двухцветных квадратов»
     void drawComboBox(juce::Graphics& g, int width, int height, bool isButtonDown,
                       int buttonX, int buttonY, int buttonW, int buttonH,
                       juce::ComboBox& box) override {
         juce::ignoreUnused(buttonX, buttonY, buttonW, buttonH);
 
-        const bool isActive = isButtonDown || box.getSelectedId() > 1;
+        const bool isOn = box.getSelectedId() > 1;
         const juce::Rectangle<float> dst(0.0f, 0.0f,
                                          static_cast<float>(width),
                                          static_cast<float>(height));
 
-        if (toggleSprite.isValid()) {
-            if (toggleSprite.getWidth() >= toggleSprite.getHeight() * 2) {
-                const int frameW = toggleSprite.getWidth() / 2;
-                const juce::Image frame = toggleSprite.getClippedImage(
-                    juce::Rectangle<int>(isActive ? frameW : 0, 0, frameW, toggleSprite.getHeight()));
-                g.drawImage(frame, dst, juce::RectanglePlacement::stretchToFit);
-            } else {
-                g.drawImage(toggleSprite, dst, juce::RectanglePlacement::stretchToFit);
-            }
-        } else {
-            g.setColour(juce::Colour(0xff18191d));
-            g.fillRoundedRectangle(dst, 3.0f);
-        }
+        g.setColour(isButtonDown ? juce::Colour(0xff26221a) : juce::Colour(0xff131418));
+        g.fillRoundedRectangle(dst, 2.0f);
 
-        g.setColour(isActive ? accentColour.withAlpha(0.95f) : juce::Colour(0x99d7b36a));
-        g.drawRoundedRectangle(dst.reduced(0.75f), 3.0f, 1.2f);
+        g.setColour(isOn ? accentColour.withAlpha(0.85f) : juce::Colour(0x44d7b36a));
+        g.drawRoundedRectangle(dst.reduced(0.6f), 2.0f, 1.0f);
 
-        const float arrowX = static_cast<float>(width) - 13.0f;
+        // Тонкий LED-индикатор состояния слева внутри плашки
+        const juce::Rectangle<float> dot(6.0f, height * 0.5f - 3.0f, 6.0f, 6.0f);
+        g.setColour(isOn ? accentColour : juce::Colour(0xff3a3d45));
+        g.fillEllipse(dot);
+
+        const float arrowX = static_cast<float>(width) - 11.0f;
         const float arrowY = static_cast<float>(height) * 0.5f;
         juce::Path arrow;
-        arrow.addTriangle(arrowX - 3.5f, arrowY - 2.0f,
-                          arrowX + 3.5f, arrowY - 2.0f,
-                          arrowX, arrowY + 2.5f);
-        g.setColour(isActive ? accentColour : juce::Colour(0xfff2ece1));
+        arrow.addTriangle(arrowX - 3.0f, arrowY - 1.8f,
+                          arrowX + 3.0f, arrowY - 1.8f,
+                          arrowX, arrowY + 2.2f);
+        g.setColour(isOn ? accentColour : juce::Colour(0xffcfc7b8));
         g.fillPath(arrow);
     }
 
@@ -138,35 +134,24 @@ public:
         const bool isActive = button.getToggleState() || shouldDrawButtonAsDown;
         const juce::Rectangle<float> dst = button.getLocalBounds().toFloat();
 
-        if (toggleSprite.isValid()) {
-            if (toggleSprite.getWidth() >= toggleSprite.getHeight() * 2) {
-                const int frameW = toggleSprite.getWidth() / 2;
-                const juce::Image frame = toggleSprite.getClippedImage(
-                    juce::Rectangle<int>(isActive ? frameW : 0, 0, frameW, toggleSprite.getHeight()));
-                g.drawImage(frame, dst, juce::RectanglePlacement::stretchToFit);
-            } else {
-                g.drawImage(toggleSprite, dst, juce::RectanglePlacement::stretchToFit);
-            }
-        } else {
-            g.setColour(isActive ? juce::Colour(0xff2c2416) : juce::Colour(0xff17181c));
-            g.fillRoundedRectangle(dst, 3.0f);
-        }
+        g.setColour(isActive ? juce::Colour(0xff242018) : juce::Colour(0xff131418));
+        g.fillRoundedRectangle(dst, 2.0f);
 
-        g.setColour(isActive ? accentColour : juce::Colour(0x88d7b36a));
-        g.drawRoundedRectangle(dst.reduced(0.75f), 3.0f, 1.2f);
+        g.setColour(isActive ? accentColour.withAlpha(0.9f) : juce::Colour(0x55d7b36a));
+        g.drawRoundedRectangle(dst.reduced(0.6f), 2.0f, 1.0f);
 
         if (shouldDrawButtonAsHighlighted && !isActive) {
-            g.setColour(juce::Colour(0x18ffffff));
-            g.fillRoundedRectangle(dst.reduced(1.0f), 3.0f);
+            g.setColour(juce::Colour(0x14ffffff));
+            g.fillRoundedRectangle(dst.reduced(1.0f), 2.0f);
         }
     }
 
     juce::Font getComboBoxFont(juce::ComboBox&) override {
-        return Roots96Ui::makePanelFont(11.0f, true);
+        return Roots96Ui::makePanelFont(10.5f, true);
     }
 
     juce::Font getTextButtonFont(juce::TextButton&, int) override {
-        return Roots96Ui::makePanelFont(11.0f, true);
+        return Roots96Ui::makePanelFont(10.5f, true);
     }
 
 private:
