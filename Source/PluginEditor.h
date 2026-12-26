@@ -40,18 +40,14 @@ inline juce::Image extractStripFrame(const juce::Image& strip, int frameIndex, i
     return strip;
 }
 
-inline juce::Image extractVerticalFrames(const juce::Image& strip, int totalFrames, int frameIndex) {
-    if (!strip.isValid() || totalFrames <= 1)
-        return strip;
-
-    const int w = strip.getWidth();
-    const int h = strip.getHeight();
-    if (w <= 0 || h < totalFrames)
-        return strip;
-
-    const int frameH = h / totalFrames;
-    const int idx = juce::jlimit(0, totalFrames - 1, frameIndex);
-    return strip.getClippedImage(juce::Rectangle<int>(0, idx * frameH, w, frameH));
+inline juce::Font makePanelFont(float height, bool bold = false) {
+    const juce::StringArray preferred { "Bahnschrift", "Consolas", "Arial" };
+    for (const auto& name : preferred) {
+        if (juce::Font::findFonts().contains(name) || name == "Arial") {
+            return juce::Font(juce::FontOptions(name, height, bold ? juce::Font::bold : juce::Font::plain));
+        }
+    }
+    return juce::Font(juce::FontOptions(height, bold ? juce::Font::bold : juce::Font::plain));
 }
 } // namespace Roots96Ui
 
@@ -59,6 +55,8 @@ class SpriteLookAndFeel final : public juce::LookAndFeel_V4 {
 public:
     SpriteLookAndFeel(juce::Image knobImg, juce::Image toggleImg)
         : knobSprite(std::move(knobImg)), toggleSprite(std::move(toggleImg)) {}
+
+    void setAccentColour(juce::Colour c) noexcept { accentColour = c; }
 
     void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
                           float sliderPosProportional, float rotaryStartAngle,
@@ -83,7 +81,6 @@ public:
             const int approxFrames = juce::jmax(2, h / w);
             const int frameIndex = juce::roundToInt(clampedPos * static_cast<float>(approxFrames - 1));
             const juce::Image frame = Roots96Ui::extractStripFrame(knobSprite, frameIndex, approxFrames);
-
             if (frame.isValid()) {
                 g.drawImage(frame,
                             juce::Rectangle<float>(cx - size * 0.5f, cy - size * 0.5f, size, size),
@@ -105,38 +102,35 @@ public:
                       juce::ComboBox& box) override {
         juce::ignoreUnused(buttonX, buttonY, buttonW, buttonH);
 
-        if (!toggleSprite.isValid()) {
-            juce::LookAndFeel_V4::drawComboBox(g, width, height, isButtonDown,
-                                               buttonX, buttonY, buttonW, buttonH, box);
-            return;
-        }
-
         const bool isActive = isButtonDown || box.getSelectedId() > 1;
         const juce::Rectangle<float> dst(0.0f, 0.0f,
                                          static_cast<float>(width),
                                          static_cast<float>(height));
 
-        if (toggleSprite.getWidth() >= toggleSprite.getHeight() * 2) {
-            const int frameW = toggleSprite.getWidth() / 2;
-            const int srcX = isActive ? frameW : 0;
-            const juce::Image frame = toggleSprite.getClippedImage(
-                juce::Rectangle<int>(srcX, 0, frameW, toggleSprite.getHeight()));
-            g.drawImage(frame, dst, juce::RectanglePlacement::stretchToFit);
-        } else {
-            g.drawImage(toggleSprite, dst, juce::RectanglePlacement::stretchToFit);
-            if (isActive) {
-                g.setColour(juce::Colour(0x33ffe0b2));
-                g.fillRoundedRectangle(dst.reduced(1.0f), 3.0f);
+        if (toggleSprite.isValid()) {
+            if (toggleSprite.getWidth() >= toggleSprite.getHeight() * 2) {
+                const int frameW = toggleSprite.getWidth() / 2;
+                const juce::Image frame = toggleSprite.getClippedImage(
+                    juce::Rectangle<int>(isActive ? frameW : 0, 0, frameW, toggleSprite.getHeight()));
+                g.drawImage(frame, dst, juce::RectanglePlacement::stretchToFit);
+            } else {
+                g.drawImage(toggleSprite, dst, juce::RectanglePlacement::stretchToFit);
             }
+        } else {
+            g.setColour(juce::Colour(0xff18191d));
+            g.fillRoundedRectangle(dst, 3.0f);
         }
 
-        const float arrowX = static_cast<float>(width) - 14.0f;
+        g.setColour(isActive ? accentColour.withAlpha(0.95f) : juce::Colour(0x99d7b36a));
+        g.drawRoundedRectangle(dst.reduced(0.75f), 3.0f, 1.2f);
+
+        const float arrowX = static_cast<float>(width) - 13.0f;
         const float arrowY = static_cast<float>(height) * 0.5f;
         juce::Path arrow;
         arrow.addTriangle(arrowX - 3.5f, arrowY - 2.0f,
                           arrowX + 3.5f, arrowY - 2.0f,
                           arrowX, arrowY + 2.5f);
-        g.setColour(juce::Colour(0xfff2ece1));
+        g.setColour(isActive ? accentColour : juce::Colour(0xfff2ece1));
         g.fillPath(arrow);
     }
 
@@ -144,39 +138,46 @@ public:
                               const juce::Colour& backgroundColour,
                               bool shouldDrawButtonAsHighlighted,
                               bool shouldDrawButtonAsDown) override {
-        if (!toggleSprite.isValid()) {
-            juce::LookAndFeel_V4::drawButtonBackground(g, button, backgroundColour,
-                                                       shouldDrawButtonAsHighlighted,
-                                                       shouldDrawButtonAsDown);
-            return;
-        }
+        juce::ignoreUnused(backgroundColour);
 
         const bool isActive = button.getToggleState() || shouldDrawButtonAsDown;
         const juce::Rectangle<float> dst = button.getLocalBounds().toFloat();
 
-        if (toggleSprite.getWidth() >= toggleSprite.getHeight() * 2) {
-            const int frameW = toggleSprite.getWidth() / 2;
-            const int srcX = isActive ? frameW : 0;
-            const juce::Image frame = toggleSprite.getClippedImage(
-                juce::Rectangle<int>(srcX, 0, frameW, toggleSprite.getHeight()));
-            g.drawImage(frame, dst, juce::RectanglePlacement::stretchToFit);
-        } else {
-            g.drawImage(toggleSprite, dst, juce::RectanglePlacement::stretchToFit);
-            if (isActive) {
-                g.setColour(juce::Colour(0x38ffe0b2));
-                g.fillRoundedRectangle(dst.reduced(1.0f), 3.0f);
+        if (toggleSprite.isValid()) {
+            if (toggleSprite.getWidth() >= toggleSprite.getHeight() * 2) {
+                const int frameW = toggleSprite.getWidth() / 2;
+                const juce::Image frame = toggleSprite.getClippedImage(
+                    juce::Rectangle<int>(isActive ? frameW : 0, 0, frameW, toggleSprite.getHeight()));
+                g.drawImage(frame, dst, juce::RectanglePlacement::stretchToFit);
+            } else {
+                g.drawImage(toggleSprite, dst, juce::RectanglePlacement::stretchToFit);
             }
+        } else {
+            g.setColour(isActive ? juce::Colour(0xff2c2416) : juce::Colour(0xff17181c));
+            g.fillRoundedRectangle(dst, 3.0f);
         }
 
+        g.setColour(isActive ? accentColour : juce::Colour(0x88d7b36a));
+        g.drawRoundedRectangle(dst.reduced(0.75f), 3.0f, 1.2f);
+
         if (shouldDrawButtonAsHighlighted && !isActive) {
-            g.setColour(juce::Colour(0x1affffff));
+            g.setColour(juce::Colour(0x18ffffff));
             g.fillRoundedRectangle(dst.reduced(1.0f), 3.0f);
         }
+    }
+
+    juce::Font getComboBoxFont(juce::ComboBox&) override {
+        return Roots96Ui::makePanelFont(11.0f, true);
+    }
+
+    juce::Font getTextButtonFont(juce::TextButton&, int) override {
+        return Roots96Ui::makePanelFont(11.0f, true);
     }
 
 private:
     juce::Image knobSprite;
     juce::Image toggleSprite;
+    juce::Colour accentColour { 0xffe0b84c };
 };
 
 class Roots96AudioProcessorEditor final : public juce::AudioProcessorEditor,
@@ -213,9 +214,49 @@ private:
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attachment;
     };
 
-    Roots96AudioProcessor& audioProcessor;
+    struct FactoryPreset {
+        const char* name;
+        int channelIdx;
+        int boostEnIdx;
+        int boostCharIdx;
+        int atkStepIdx;
+        int wahEnIdx;
+        int octEnIdx;
+        int psEnIdx;
+        float inputTrim;
+        float preampGain;
+        float headroom;
+        float grind;
+        float thump;
+        float bite;
+        float clank;
+        float midRoar;
+        float tight;
+        float ampSag;
+        float air;
+        float output;
+        float bass;
+        float mid;
+        float treble;
+        float presence;
+        float lowMidCut;
+        float gateThr;
+        float gateRel;
+        float boostDrv;
+        float boostLvl;
+        float boostTone;
+        float wahSens;
+        float wahPeak;
+        float wahMix;
+        float psSens;
+        float psDepth;
+    };
 
-    juce::TooltipWindow tooltipWindow { this, 350 };
+    Roots96AudioProcessor& audioProcessor;
+    juce::TooltipWindow tooltipWindow { this, 300 };
+
+    juce::ComboBox presetBox;
+    juce::TextButton applyPresetButton { "LOAD" };
 
     juce::Image backgroundSprite;
     juce::Image knobSprite;
@@ -251,9 +292,15 @@ private:
     void timerCallback() override;
     void loadSprites();
     void buildControls();
+    void buildPresetBar();
+    void applyFactoryPreset(int presetIndex);
+    void setParamValue(const char* paramId, float plainValue);
+    void setChoiceIndex(const char* paramId, int index);
     void addToggle(const char* paramId, const char* label);
     void configureTooltips();
-    juce::Colour getChannelColour(int channelIndex) const;
+    bool isRageChannel(int channelIndex, const juce::String& channelName) const;
+    juce::Colour getChannelColour(int channelIndex, const juce::String& channelName) const;
+    void drawVentSlots(juce::Graphics& g, const juce::Rectangle<int>& area, juce::Colour tint) const;
     void drawSpriteFallbackBackground(juce::Graphics& g) const;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Roots96AudioProcessorEditor)
