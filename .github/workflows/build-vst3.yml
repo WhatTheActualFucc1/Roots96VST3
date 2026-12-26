@@ -1,0 +1,69 @@
+name: Build ROOTS-96 V6.7 VST3
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: Build VST3 (Windows x64)
+    runs-on: windows-2022
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        cmake -B build-win -G "Visual Studio 17 2022" -A x64
+
+      - name: Build Roots96V67
+        run: cmake --build build-win --config Release --target Roots96V67_VST3 Roots96V67_Standalone --parallel
+
+      - name: Stage VST3 and sprites
+        shell: pwsh
+        run: |
+          $stage = "dist-win/ROOTS-96 V6.7"
+          New-Item -ItemType Directory -Force -Path "$stage/Assets" | Out-Null
+          $vst3 = Get-ChildItem -Path "build-win" -Filter "*.vst3" -Directory -Recurse | Select-Object -First 1
+          if ($vst3) { Copy-Item -Path $vst3.FullName -Destination $stage -Recurse -Force }
+          $exe = Get-ChildItem -Path "build-win" -Filter "ROOTS-96 V6.7.exe" -Recurse | Select-Object -First 1
+          if ($exe) { Copy-Item -Path $exe.FullName -Destination $stage -Force }
+          if (Test-Path "Assets") { Copy-Item -Path "Assets/*.png" -Destination "$stage/Assets" -Force -ErrorAction SilentlyContinue }
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: roots96-v67-vst3-windows-x64
+          path: dist-win/ROOTS-96 V6.7
+          if-no-files-found: error
+
+  build-macos:
+    name: Build VST3 (macOS Universal)
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: cmake -B build-mac -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build Roots96V67
+        run: cmake --build build-mac --config Release --target Roots96V67_VST3 Roots96V67_Standalone --parallel
+
+      - name: Stage VST3 and sprites
+        run: |
+          STAGE="dist-mac/ROOTS-96 V6.7"
+          mkdir -p "$STAGE/Assets"
+          VST3_DIR=$(find build-mac -name "*.vst3" -type d | head -n 1)
+          APP_DIR=$(find build-mac -name "ROOTS-96 V6.7.app" -type d | head -n 1)
+          [ -n "$VST3_DIR" ] && cp -R "$VST3_DIR" "$STAGE/"
+          [ -n "$APP_DIR" ] && cp -R "$APP_DIR" "$STAGE/"
+          if [ -d "Assets" ]; then cp Assets/*.png "$STAGE/Assets/" 2>/dev/null || true; fi
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: roots96-v67-vst3-macos-universal
+          path: dist-mac/ROOTS-96 V6.7
+          if-no-files-found: error
