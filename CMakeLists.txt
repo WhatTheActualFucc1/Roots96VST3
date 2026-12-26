@@ -20,7 +20,7 @@ juce_add_plugin(Roots96V67
   IS_MIDI_EFFECT FALSE
   EDITOR_WANTS_KEYBOARD_FOCUS FALSE
   COPY_PLUGIN_AFTER_BUILD TRUE
-  FORMATS VST3 Standalone
+  FORMATS VST3
   PRODUCT_NAME "ROOTS-96 V6.7"
   VST3_CATEGORIES Fx Distortion
 )
@@ -33,28 +33,13 @@ target_sources(Roots96V67 PRIVATE
   Source/PluginEditor.cpp
 )
 
-set(ASIO_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/asiosdk" CACHE PATH "Path to Steinberg ASIO SDK")
-
 target_compile_definitions(Roots96V67 PUBLIC
   JUCE_WEB_BROWSER=0
   JUCE_USE_CURL=0
   JUCE_VST3_CAN_REPLACE_HOST=1
 )
 
-if(WIN32 AND EXISTS "${ASIO_SDK_DIR}/common/iasiodrv.h")
-  message(STATUS "Enabling ASIO support using SDK at: ${ASIO_SDK_DIR}")
-  target_compile_definitions(Roots96V67 PUBLIC
-    JUCE_ASIO=1
-  )
-  target_include_directories(Roots96V67 PRIVATE
-    "${ASIO_SDK_DIR}/common"
-  )
-elseif(WIN32)
-  message(WARNING "ASIO SDK not found at ${ASIO_SDK_DIR}; building Standalone without ASIO")
-endif()
-
 target_link_libraries(Roots96V67 PRIVATE
-  juce::juce_audio_devices
   juce::juce_audio_utils
   juce::juce_dsp
   juce::juce_recommended_config_flags
