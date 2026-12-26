@@ -707,7 +707,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                 g.fillRoundedRectangle(badgeFloat.expanded(14.0f, 7.0f), 9.0f);
             }
 
-            // Тёмная металлическая база без двухцветного badgeStripSprite поверх
             juce::ColourGradient plateGrad(juce::Colour(0xff181a1f), badgeFloat.getX(), badgeFloat.getY(),
                                            juce::Colour(0xff090a0d), badgeFloat.getX(), badgeFloat.getBottom(), false);
             g.setGradientFill(plateGrad);
@@ -717,17 +716,18 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             g.drawRoundedRectangle(badgeFloat.reduced(0.6f), 5.0f, 1.2f);
 
             const int logoFrameIdx = !powerOn ? 0 : (rageMode ? 2 : 1);
-            const auto titleRect = badgeFloat.reduced(14.0f, 8.0f);
+            const auto titleRect = badgeFloat.reduced(16.0f, 10.0f).withTrimmedBottom(6.0f);
 
             if (logoSprite.isValid()) {
                 const int w = logoSprite.getWidth();
                 const int h = logoSprite.getHeight();
                 juce::Image frame = logoSprite;
 
-                // Вертикальный 3-кадровый спрайт: 0 = байпас, 1 = Jungle, 2 = Rage
-                if (h > w && w > 0) {
-                    const int frames = (h % 3 == 0) ? 3 : juce::jmax(1, h / w);
-                    const juce::Image cut = Roots96Ui::extractStripFrame(logoSprite, logoFrameIdx, frames);
+                // Принудительно режем 3 вертикальных кадра: 0 = байпас (серый), 1 = Jungle (жёлтый), 2 = Rage (красный)
+                if (w > 0 && h >= 3) {
+                    const int frameH = h / 3;
+                    const int y = juce::jlimit(0, h - frameH, logoFrameIdx * frameH);
+                    const juce::Image cut = logoSprite.getClippedImage(juce::Rectangle<int>(0, y, w, frameH));
                     if (cut.isValid())
                         frame = cut;
                 }
