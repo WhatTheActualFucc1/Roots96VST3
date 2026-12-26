@@ -27,7 +27,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$stage/Assets" | Out-Null
           $vst3 = Get-ChildItem -Path "build-win" -Filter "*.vst3" -Directory -Recurse | Select-Object -First 1
           if (-not $vst3) { throw "VST3 bundle not found" }
-          Copy-Item -Path $vst3.FullName -Destination$stage -Recurse -Force
+          Copy-Item -Path $vst3.FullName -Destination $stage -Recurse -Force
           if (Test-Path "Assets") {
             Copy-Item -Path "Assets/*.png" -Destination "$stage/Assets" -Force -ErrorAction SilentlyContinue
           }
