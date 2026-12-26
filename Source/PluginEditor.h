@@ -137,7 +137,6 @@ private:
     juce::Rectangle<int> preampSectionRect;
     juce::Rectangle<int> dynamicsSectionRect;
 
-    // Выездное правое меню IR-Loader
     bool irDrawerOpen = false;
     float irDrawerProgress = 0.0f;
     juce::Rectangle<int> irButtonRect;
@@ -148,7 +147,6 @@ private:
     juce::Rectangle<int> irClearRect;
     std::unique_ptr<juce::FileChooser> irFileChooser;
 
-    // Спрайты
     juce::Image backgroundSprite;
     juce::Image plateBgSprite;
     juce::Image plateDarkBgSprite;
