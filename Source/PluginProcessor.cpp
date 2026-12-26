@@ -5,73 +5,84 @@
 
 namespace {
 juce::AudioProcessorValueTreeState::ParameterLayout buildParameterLayout() {
-    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
 
-    layout.add(std::make_unique<juce::AudioParameterBool>(
-        "power", "Power", true));
-    layout.add(std::make_unique<juce::AudioParameterChoice>(
-        "channel", "Channel", juce::StringArray { "JUNGLE", "RAGE" }, 0));
-
-    layout.add(std::make_unique<juce::AudioParameterChoice>(
-        "boost_en", "Boost", juce::StringArray { "OFF", "ON" }, 0));
-    layout.add(std::make_unique<juce::AudioParameterChoice>(
-        "boost_char", "Boost Char", juce::StringArray { "GRIT", "TIGHT", "ACID" }, 0));
-    layout.add(std::make_unique<juce::AudioParameterChoice>(
-        "atk_step", "Attack Step", juce::StringArray { "1", "2", "3", "4", "5" }, 0));
-    layout.add(std::make_unique<juce::AudioParameterChoice>(
-        "wah_en", "Wah", juce::StringArray { "OFF", "ON" }, 0));
-    layout.add(std::make_unique<juce::AudioParameterChoice>(
-        "oct_en", "Octave", juce::StringArray { "OFF", "ON" }, 0));
-    layout.add(std::make_unique<juce::AudioParameterChoice>(
-        "ps_en", "Pitch", juce::StringArray { "OFF", "ON" }, 0));
-
-    auto addTenKnob = [&](const char* id, const char* name, float defVal = 5.0f) {
-        layout.add(std::make_unique<juce::AudioParameterFloat>(
-            id, name, juce::NormalisableRange<float>(0.0f, 10.0f, 0.05f), defVal));
+    auto add010 = [&](const char* id, const char* name, float defVal) {
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID{id, 1}, name,
+            juce::NormalisableRange<float>(0.0f, 10.0f, 0.01f), defVal));
     };
 
-    addTenKnob("input_trim", "Input Trim", 5.0f);
-    addTenKnob("preamp_gain", "Preamp Gain", 5.0f);
-    addTenKnob("headroom", "Headroom", 5.0f);
-    addTenKnob("grind", "Grind", 5.0f);
-    addTenKnob("thump", "Thump", 5.0f);
-    addTenKnob("bite", "Bite", 5.0f);
-    addTenKnob("clank", "Clank", 5.0f);
-    addTenKnob("mid_roar", "Mid Roar", 5.0f);
-    addTenKnob("tight", "Tight", 5.0f);
-    addTenKnob("amp_sag", "Amp Sag", 5.0f);
-    addTenKnob("air", "Air", 5.0f);
-    addTenKnob("output", "Output", 5.0f);
+    add010("input_trim", "INPUT TRIM", 5.0f);
+    add010("preamp_gain", "PREAMP GAIN", 5.0f);
+    add010("headroom", "HEADROOM", 5.0f);
+    add010("grind", "GRIND", 5.0f);
+    add010("thump", "THUMP", 5.0f);
+    add010("bite", "BITE", 5.0f);
+    add010("clank", "CLANK", 5.0f);
+    add010("mid_roar", "MID ROAR", 5.0f);
+    add010("tight", "TIGHT", 5.0f);
+    add010("amp_sag", "AMP SAG", 5.0f);
+    add010("air", "AIR", 4.5f);
+    add010("output", "OUTPUT", 5.0f);
 
-    addTenKnob("bass", "Bass", 5.0f);
-    addTenKnob("mid", "Mid", 5.0f);
-    addTenKnob("treble", "Treble", 5.0f);
-    addTenKnob("presence", "Presence", 5.0f);
-    addTenKnob("low_mid_cut", "Low Mid Cut", 5.0f);
-    addTenKnob("gate_thr", "Gate Thr", 3.0f);
-    addTenKnob("gate_rel", "Gate Rel", 2.5f);
+    add010("bass", "BASS", 5.0f);
+    add010("mid", "MID", 5.0f);
+    add010("treble", "TREBLE", 5.0f);
+    add010("presence", "PRESENCE", 5.0f);
+    add010("low_mid_cut", "LOW MID CUT", 5.0f);
+    add010("gate_thr", "GATE THR", 3.0f);
+    add010("gate_rel", "GATE REL", 2.5f);
 
-    addTenKnob("boost_drv", "Boost Drive", 5.0f);
-    addTenKnob("boost_lvl", "Boost Level", 5.0f);
-    addTenKnob("boost_tone", "Boost Tone", 5.0f);
-    addTenKnob("wah_sens", "Wah Sens", 5.0f);
-    addTenKnob("wah_peak", "Wah Peak", 5.0f);
-    addTenKnob("wah_mix", "Wah Mix", 0.0f);
-    addTenKnob("ps_sens", "Pitch Sens", 5.0f);
-    addTenKnob("ps_depth", "Pitch Depth", 0.0f);
+    add010("boost_drv", "BOOST DRV", 5.0f);
+    add010("boost_lvl", "BOOST LVL", 5.0f);
+    add010("boost_tone", "BOOST TONE", 5.0f);
+    add010("wah_sens", "WAH SENS", 5.0f);
+    add010("wah_peak", "WAH PEAK", 5.0f);
+    add010("wah_mix", "WAH MIX", 0.0f);
+    add010("ps_sens", "PITCH SENS", 5.0f);
+    add010("ps_depth", "PITCH DEPTH", 0.0f);
 
-    layout.add(std::make_unique<juce::AudioParameterChoice>(
-        "ir_en", "IR Enable", juce::StringArray { "OFF", "ON" }, 0));
-    layout.add(std::make_unique<juce::AudioParameterFloat>(
-        "ir_mix", "IR Mix", juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f), 100.0f));
-    layout.add(std::make_unique<juce::AudioParameterFloat>(
-        "ir_trim", "IR Trim", juce::NormalisableRange<float>(-18.0f, 12.0f, 0.1f), 0.0f));
-    layout.add(std::make_unique<juce::AudioParameterFloat>(
-        "ir_hpf", "IR HPF", juce::NormalisableRange<float>(20.0f, 500.0f, 1.0f, 0.45f), 75.0f));
-    layout.add(std::make_unique<juce::AudioParameterFloat>(
-        "ir_lpf", "IR LPF", juce::NormalisableRange<float>(2500.0f, 20000.0f, 10.0f, 0.45f), 11500.0f));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"channel", 1}, "CHANNEL", juce::StringArray{"JUNGLE", "RAGE"}, 0));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"boost_en", 1}, "BOOST", juce::StringArray{"OFF", "ON"}, 0));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"boost_char", 1}, "BOOST CHAR", juce::StringArray{"GRIT", "TIGHT", "ACID"}, 0));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"atk_step", 1}, "PRECISION ATTACK",
+        juce::StringArray{"1", "2", "3", "4", "5", "6"}, 2));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{"power", 1},
+        "POWER",
+        true,
+        juce::AudioParameterBoolAttributes()
+            .withStringFromValueFunction(
+                [](bool value, int) { return value ? juce::String("ON") : juce::String("BYPASS"); })
+            .withValueFromStringFunction(
+                [](const juce::String& text) {
+                    const auto t = text.trim().toUpperCase();
+                    return t == "ON" || t == "1" || t == "TRUE";
+                })));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"wah_en", 1}, "WAH ENABLE", juce::StringArray{"OFF", "ON"}, 0));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"oct_en", 1}, "OCTAVE", juce::StringArray{"OFF", "ON"}, 0));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"ps_en", 1}, "PITCH", juce::StringArray{"OFF", "ON"}, 0));
 
-    return layout;
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"ir_en", 1}, "IR ENABLE", juce::StringArray{"OFF", "ON"}, 0));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"ir_mix", 1}, "IR MIX", juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f), 100.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"ir_trim", 1}, "IR TRIM", juce::NormalisableRange<float>(-18.0f, 12.0f, 0.1f), 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"ir_hpf", 1}, "IR HPF", juce::NormalisableRange<float>(20.0f, 500.0f, 1.0f, 0.45f), 75.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"ir_lpf", 1}, "IR LPF", juce::NormalisableRange<float>(2500.0f, 20000.0f, 10.0f, 0.45f), 11500.0f));
+
+    return { params.begin(), params.end() };
 }
 } // namespace
 
@@ -99,6 +110,8 @@ bool Roots96AudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) c
 void Roots96AudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
     currentBlockSize = static_cast<juce::uint32>(juce::jmax(1, samplesPerBlock));
+
+    dsp.prepare(currentSampleRate, static_cast<int>(currentBlockSize));
 
     juce::dsp::ProcessSpec spec;
     spec.sampleRate = currentSampleRate;
@@ -244,31 +257,57 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     for (int i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
         buffer.clear(i, 0, buffer.getNumSamples());
 
-    const bool powerOn = apvts.getRawParameterValue("power") == nullptr
-                         || apvts.getRawParameterValue("power")->load() > 0.5f;
-    if (!powerOn)
-        return;
+    Roots96Params p;
+    auto loadF = [&](const char* id) {
+        auto* raw = apvts.getRawParameterValue(id);
+        return raw != nullptr ? raw->load() : 0.0f;
+    };
+    auto loadI = [&](const char* id) { return static_cast<int>(std::lround(loadF(id))); };
+    auto loadB = [&](const char* id) { return loadF(id) >= 0.5f ? 1 : 0; };
 
-    const float inputTrim = apvts.getRawParameterValue("input_trim") != nullptr
-                                ? apvts.getRawParameterValue("input_trim")->load() / 5.0f
-                                : 1.0f;
-    const float gain = apvts.getRawParameterValue("preamp_gain") != nullptr
-                           ? 1.0f + apvts.getRawParameterValue("preamp_gain")->load() * 0.6f
-                           : 1.0f;
-    const float outputGain = apvts.getRawParameterValue("output") != nullptr
-                                 ? apvts.getRawParameterValue("output")->load() / 5.0f
-                                 : 1.0f;
+    p.grind = loadF("grind");
+    p.thump = loadF("thump");
+    p.bite = loadF("bite");
+    p.clank = loadF("clank");
+    p.midRoar = loadF("mid_roar");
+    p.tight = loadF("tight");
+    p.preampGain = loadF("preamp_gain");
+    p.inputTrim = loadF("input_trim");
+    p.headroom = loadF("headroom");
+    p.bass = loadF("bass");
+    p.mid = loadF("mid");
+    p.treble = loadF("treble");
+    p.presence = loadF("presence");
+    p.lowMidCut = loadF("low_mid_cut");
+    p.gateThresh = loadF("gate_thr");
+    p.gateRelease = loadF("gate_rel");
+    p.output = loadF("output");
 
-    buffer.applyGain(inputTrim);
+    p.channel = loadI("channel");
+    p.boostEnable = loadI("boost_en");
+    p.boostCharacter = loadI("boost_char");
+    p.boostDrive = loadF("boost_drv");
+    p.boostLevel = loadF("boost_lvl");
+    p.boostTone = loadF("boost_tone");
+    p.ampSag = loadF("amp_sag");
+    p.air = loadF("air");
+    p.precisionAttack = loadI("atk_step");
+    p.power = loadB("power");
 
-    for (int ch = 0; ch < buffer.getNumChannels(); ++ch) {
-        auto* data = buffer.getWritePointer(ch);
-        for (int i = 0; i < buffer.getNumSamples(); ++i)
-            data[i] = std::tanh(data[i] * gain);
-    }
+    p.wahEnable = loadI("wah_en");
+    p.wahSens = loadF("wah_sens");
+    p.wahPeak = loadF("wah_peak");
+    p.wahMix = loadF("wah_mix");
+    p.octaveEnable = loadI("oct_en");
+    p.pitchEnable = loadI("ps_en");
+    p.pitchSens = loadF("ps_sens");
+    p.pitchDepth = loadF("ps_depth");
+
+    float* L = buffer.getWritePointer(0);
+    float* R = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
+    dsp.processBlock(L, R, buffer.getNumSamples(), p);
 
     applyIrStage(buffer);
-    buffer.applyGain(outputGain);
 }
 
 juce::AudioProcessorEditor* Roots96AudioProcessor::createEditor() {
