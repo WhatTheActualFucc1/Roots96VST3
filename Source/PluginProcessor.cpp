@@ -141,6 +141,23 @@ juce::AudioProcessorValueTreeState::ParameterLayout buildParameterLayout() {
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
         juce::ParameterID{"ir_lpf", 1}, "IR LPF", juce::NormalisableRange<float>(2500.0f, 20000.0f, 10.0f, 0.45f), 11500.0f));
 
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"chaos_en", 1}, "CHAOS ENABLE", juce::StringArray{"OFF", "ON"}, 0));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"chaos_panic", 1}, "CHAOS PANIC", juce::NormalisableRange<float>(0.0f, 10.0f, 0.01f), 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"chaos_amount", 1}, "CHAOS", juce::NormalisableRange<float>(0.0f, 10.0f, 0.01f), 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"chaos_speed", 1}, "CHAOS SPEED", juce::NormalisableRange<float>(0.0f, 10.0f, 0.01f), 2.5f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"chaos_rise", 1}, "CHAOS RISE", juce::NormalisableRange<float>(0.0f, 10.0f, 0.01f), 1.0f));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"chaos_oct", 1}, "CHAOS OCTAVE", juce::StringArray{"OFF", "+1 OCT", "+2 OCT"}, 0));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"chaos_mix", 1}, "CHAOS DRY/WET", juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f), 100.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"chaos_out", 1}, "CHAOS OUTPUT", juce::NormalisableRange<float>(-12.0f, 12.0f, 0.1f), 0.0f));
+
     return { params.begin(), params.end() };
 }
 } // namespace
@@ -170,6 +187,9 @@ void Roots96AudioProcessor::resetDspState() {
     for (auto& st : chState) {
         st = ChannelState {};
     }
+    chaosState = ChaosState {};
+    tunerRing.fill(0.0f);
+    tunerWritePos.store(0, std::memory_order_relaxed);
     wahEnv = 0.0f;
     psEnv = 0.0f;
     gateEnv = 0.0f;
@@ -210,6 +230,19 @@ void Roots96AudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     }
     if (savedIr.existsAsFile())
         loadImpulseResponse(savedIr);
+}
+
+void Roots96AudioProcessor::copyTunerSamples(float* dest, int numSamples) const noexcept {
+    if (dest == nullptr || numSamples <= 0)
+        return;
+
+    const int count = juce::jmin(numSamples, kTunerRingSize);
+    const int wp = tunerWritePos.load(std::memory_order_acquire);
+    int start = (wp - count) & kTunerRingMask;
+
+    for (int i = 0; i < count; ++i) {
+        dest[i] = tunerRing[static_cast<size_t>((start + i) & kTunerRingMask)];
+    }
 }
 
 void Roots96AudioProcessor::updateIrFilters() {
@@ -283,6 +316,155 @@ juce::File Roots96AudioProcessor::getCurrentIrFile() const {
     return currentIrFile;
 }
 
+void Roots96AudioProcessor::applyChaosStage(juce::AudioBuffer<float>& buffer) {
+    const int numSamples = buffer.getNumSamples();
+    const int numChannels = buffer.getNumChannels();
+    if (numSamples <= 0 || numChannels <= 0)
+        return;
+
+    auto loadF = [&](const char* id, float fallback) noexcept {
+        auto* raw = apvts.getRawParameterValue(id);
+        return raw != nullptr ? raw->load() : fallback;
+    };
+
+    const float tgtEnable = loadF("chaos_en", 0.0f) >= 0.5f ? 1.0f : 0.0f;
+    const float tgtPanic  = juce::jlimit(0.0f, 10.0f, loadF("chaos_panic", 0.0f));
+    const float tgtChaos  = juce::jlimit(0.0f, 10.0f, loadF("chaos_amount", 0.0f));
+    const float tgtSpeed  = juce::jlimit(0.0f, 10.0f, loadF("chaos_speed", 2.5f));
+    const float riseNorm  = juce::jlimit(0.0f, 1.0f, loadF("chaos_rise", 1.0f) * 0.1f);
+    const int octIdx      = juce::jlimit(0, 2, static_cast<int>(std::lround(loadF("chaos_oct", 0.0f))));
+    const float tgtWet    = juce::jlimit(0.0f, 1.0f, loadF("chaos_mix", 100.0f) * 0.01f);
+    const float tgtGain   = db2lin(juce::jlimit(-12.0f, 12.0f, loadF("chaos_out", 0.0f)));
+
+    const float sr = static_cast<float>(currentSampleRate > 1000.0 ? currentSampleRate : 48000.0);
+    const float paramCoeff = 1.0f - std::exp(-1.0f / (0.012f * sr));
+    const float octCoeff   = 1.0f - std::exp(-1.0f / (0.035f * sr));
+    const float riseTimeSec = 0.008f + std::pow(riseNorm, 2.2f) * 1.8f;
+    const float riseCoeff  = 1.0f - std::exp(-1.0f / (riseTimeSec * sr));
+
+    const int winSamples = juce::jlimit(512, 2400, static_cast<int>(sr * 0.026f));
+    const float octTarget = octIdx == 1 ? 12.0f : (octIdx == 2 ? 24.0f : 0.0f);
+
+    const float speedNorm = tgtSpeed * 0.1f;
+    const float chaosRateHz = 0.35f + std::pow(speedNorm, 1.6f) * 18.0f;
+    const float wobbleRateHz = 1.2f + std::pow(speedNorm, 1.4f) * 14.0f;
+    const float amRateHz = 0.5f + speedNorm * 9.0f;
+
+    auto& st = chaosState;
+    auto readBuf = [&](const std::array<float, ChaosState::kBufLen>& buf, float delaySamp) noexcept {
+        const float d = juce::jlimit(2.0f, static_cast<float>(ChaosState::kBufLen - 4), delaySamp);
+        const int idx0 = static_cast<int>(d);
+        const float frac = d - static_cast<float>(idx0);
+        const int idx1 = idx0 + 1;
+        const float s0 = buf[static_cast<size_t>((st.wrPos - idx0) & ChaosState::kBufMask)];
+        const float s1 = buf[static_cast<size_t>((st.wrPos - idx1) & ChaosState::kBufMask)];
+        return s0 + (s1 - s0) * frac;
+    };
+    auto wrap01 = [](float p) noexcept {
+        p -= std::floor(p);
+        return p < 0.0f ? p + 1.0f : p;
+    };
+    auto nextRand = [&]() noexcept {
+        st.rngState = st.rngState * 1664525u + 1013904223u;
+        const float r = static_cast<float>(st.rngState & 0x7fffffffu) / 2147483647.0f;
+        return juce::jlimit(-1.0f, 1.0f, r * 2.0f - 1.0f);
+    };
+
+    float* ch0 = buffer.getWritePointer(0);
+    float* ch1 = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
+
+    for (int i = 0; i < numSamples; ++i) {
+        const float inL = std::isfinite(ch0[i]) ? ch0[i] : 0.0f;
+        const float inR = ch1 != nullptr ? (std::isfinite(ch1[i]) ? ch1[i] : 0.0f) : inL;
+
+        st.smPanic  += (tgtPanic  - st.smPanic)  * paramCoeff;
+        st.smChaos  += (tgtChaos  - st.smChaos)  * paramCoeff;
+        st.smWet    += (tgtWet    - st.smWet)    * paramCoeff;
+        st.smGain   += (tgtGain   - st.smGain)   * paramCoeff;
+        st.smEnable += (tgtEnable - st.smEnable) * paramCoeff;
+        st.octSmooth += (octTarget - st.octSmooth) * octCoeff;
+
+        st.bufL[static_cast<size_t>(st.wrPos)] = inL;
+        st.bufR[static_cast<size_t>(st.wrPos)] = inR;
+
+        const float chaosNorm = juce::jlimit(0.0f, 1.0f, st.smChaos * 0.1f);
+        st.chaosPhase += chaosRateHz / sr;
+        if (st.chaosPhase >= 1.0f) {
+            st.chaosPhase -= std::floor(st.chaosPhase);
+            st.chaosHold = st.chaosNext;
+            st.chaosNext = nextRand();
+        }
+        const float chaosT = 0.5f - 0.5f * std::cos(kPi * st.chaosPhase);
+        const float chaosVal = (st.chaosHold + (st.chaosNext - st.chaosHold) * chaosT) * chaosNorm;
+
+        const float panicNorm = juce::jlimit(0.0f, 1.0f, st.smPanic * 0.1f);
+        const float wobInc = wobbleRateHz / sr;
+        st.wobblePhaseL = wrap01(st.wobblePhaseL + wobInc);
+        st.wobblePhaseR = wrap01(st.wobblePhaseR + wobInc * 1.13f);
+        const float wobL = std::sin(2.0f * kPi * st.wobblePhaseL) * 0.65f
+                         + std::sin(2.0f * kPi * st.wobblePhaseL * 2.71f) * 0.35f;
+        const float wobR = std::sin(2.0f * kPi * st.wobblePhaseR) * 0.65f
+                         + std::sin(2.0f * kPi * st.wobblePhaseR * 2.63f) * 0.35f;
+
+        const float panicDepthSt = std::pow(panicNorm, 1.35f) * 7.5f;
+        const float chaosDepthSt = std::pow(chaosNorm, 1.2f) * 12.0f;
+
+        const float tgtSemi = st.octSmooth + wobL * panicDepthSt + chaosVal * chaosDepthSt;
+        st.curSemitones += (tgtSemi - st.curSemitones) * riseCoeff;
+
+        const float semiClamped = juce::jlimit(-24.0f, 36.0f, st.curSemitones);
+        const float pitchRatio = std::pow(2.0f, semiClamped / 12.0f);
+        const float phRate = (1.0f - pitchRatio) / static_cast<float>(winSamples);
+
+        st.phL = wrap01(st.phL + phRate);
+        st.phR = wrap01(st.phR + phRate * (1.0f + panicNorm * 0.025f));
+        const float phL2 = wrap01(st.phL + 0.5f);
+        const float phR2 = wrap01(st.phR + 0.5f);
+
+        const float wL1 = 0.5f - 0.5f * std::cos(2.0f * kPi * st.phL);
+        const float wL2 = 0.5f - 0.5f * std::cos(2.0f * kPi * phL2);
+        const float wNormL = (wL1 + wL2) > 1.0e-5f ? 1.0f / (wL1 + wL2) : 0.5f;
+
+        const float wR1 = 0.5f - 0.5f * std::cos(2.0f * kPi * st.phR);
+        const float wR2 = 0.5f - 0.5f * std::cos(2.0f * kPi * phR2);
+        const float wNormR = (wR1 + wR2) > 1.0e-5f ? 1.0f / (wR1 + wR2) : 0.5f;
+
+        const float span = static_cast<float>(winSamples - 32);
+        float wetL = (readBuf(st.bufL, 16.0f + st.phL * span) * wL1
+                    + readBuf(st.bufL, 16.0f + phL2 * span) * wL2) * wNormL;
+        float wetR = (readBuf(st.bufR, 16.0f + st.phR * span) * wR1
+                    + readBuf(st.bufR, 16.0f + phR2 * span) * wR2) * wNormR;
+
+        const float apCoef = juce::jlimit(0.0f, 0.45f, 0.12f + speedNorm * 0.28f * panicNorm);
+        const float apOutL = -apCoef * wetL + st.apL;
+        st.apL = wetL + apCoef * apOutL + 1.0e-18f;
+        const float apOutR = -apCoef * wetR + st.apR;
+        st.apR = wetR + apCoef * apOutR + 1.0e-18f;
+
+        const float apMix = 0.35f * panicNorm;
+        wetL = wetL * (1.0f - apMix) + apOutL * apMix;
+        wetR = wetR * (1.0f - apMix) + apOutR * apMix;
+
+        st.amPhase = wrap01(st.amPhase + amRateHz / sr);
+        const float amDepth = 0.14f * panicNorm * (0.25f + 0.75f * speedNorm);
+        const float amMod = 1.0f - amDepth * (0.5f - 0.5f * std::cos(2.0f * kPi * st.amPhase));
+        wetL *= amMod;
+        wetR *= amMod * (0.98f + 0.02f * wobR);
+
+        const float mixL = inL * (1.0f - st.smWet) + wetL * st.smWet;
+        const float mixR = inR * (1.0f - st.smWet) + wetR * st.smWet;
+
+        const float outL = juce::jlimit(-8.0f, 8.0f, (inL * (1.0f - st.smEnable) + mixL * st.smEnable) * st.smGain);
+        const float outR = juce::jlimit(-8.0f, 8.0f, (inR * (1.0f - st.smEnable) + mixR * st.smEnable) * st.smGain);
+
+        ch0[i] = std::isfinite(outL) ? outL : 0.0f;
+        if (ch1 != nullptr)
+            ch1[i] = std::isfinite(outR) ? outR : 0.0f;
+
+        st.wrPos = (st.wrPos + 1) & ChaosState::kBufMask;
+    }
+}
+
 void Roots96AudioProcessor::applyIrStage(juce::AudioBuffer<float>& buffer) {
     auto* enRaw = apvts.getRawParameterValue("ir_en");
     const bool irEnabled = enRaw != nullptr && enRaw->load() > 0.5f;
@@ -337,10 +519,27 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         return raw != nullptr ? raw->load() : fallback;
     };
 
+    const float p10_db = -12.0f + loadF("input_trim", 5.0f) * 2.4f;
+    const float inputGain = db2lin(p10_db);
+
+    // Записываем сухой сигнал (с учётом input_trim) в кольцевой буфер тюнера
+    {
+        const float* in0 = buffer.getReadPointer(0);
+        const float* in1 = numChannels > 1 ? buffer.getReadPointer(1) : nullptr;
+        int wp = tunerWritePos.load(std::memory_order_relaxed);
+        for (int i = 0; i < numSamples; ++i) {
+            const float m = (in1 != nullptr ? 0.5f * (in0[i] + in1[i]) : in0[i]) * inputGain;
+            tunerRing[static_cast<size_t>(wp)] = std::isfinite(m) ? m : 0.0f;
+            wp = (wp + 1) & kTunerRingMask;
+        }
+        tunerWritePos.store(wp, std::memory_order_release);
+    }
+
     const bool powerOn = loadF("power", 1.0f) >= 0.5f;
     if (!powerOn) {
         wahEnv *= 0.98f;
         psEnv *= 0.98f;
+        applyChaosStage(buffer);
         applyIrStage(buffer);
         return;
     }
@@ -355,7 +554,6 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     const float tight       = juce::jlimit(0.0f, 1.0f, loadF("tight", 5.5f) * 0.1f);
 
     const float p9_db       = loadF("preamp_gain", 6.5f) * 3.0f;
-    const float p10_db      = -12.0f + loadF("input_trim", 5.0f) * 2.4f;
     const float p11_head    = loadF("headroom", 4.5f) * 10.0f;
     const float p12_db      = -12.0f + loadF("bass", 6.0f) * 2.4f;
     const float p13_db      = -12.0f + loadF("mid", 4.0f) * 2.4f;
@@ -386,7 +584,6 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     const float pitchSens   = juce::jlimit(0.0f, 1.0f, loadF("ps_sens", 7.0f) * 0.1f);
     const float pitchDepth  = juce::jlimit(0.0f, 1.0f, loadF("ps_depth", 6.5f) * 0.1f);
 
-    const float inputGain   = db2lin(p10_db);
     const float preGain     = db2lin(p9_db) * 0.16f;
     const float outputGain  = db2lin(p19_db);
     const float headroom    = 1.65f - p11_head * 0.0065f;
@@ -462,7 +659,6 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             chPtrs[1] != nullptr ? chPtrs[1][i] * inputGain : chPtrs[0][i] * inputGain
         };
 
-        // Dynamic pitch shifter
         if (pitchDynOn) {
             const float psDet = std::max(std::abs(s[0]), std::abs(s[1])) * (1.1f + pitchSens * 5.2f);
             psEnv = psDet > psEnv
@@ -500,7 +696,6 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             psEnv *= 0.98f;
         }
 
-        // Octave (-12 st)
         if (octaveOn) {
             for (int c = 0; c < 2; ++c) {
                 auto& st = chState[static_cast<size_t>(c)];
@@ -524,7 +719,6 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             }
         }
 
-        // Gate
         const float det = std::max(std::abs(s[0]), std::abs(s[1]));
         gateEnv = det > gateEnv
                       ? (gateEnv * gateAttack + det * (1.0f - gateAttack))
@@ -535,7 +729,6 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         s[0] *= gateGain;
         s[1] *= gateGain;
 
-        // Input HPF 110 Hz + Auto-wah + Boost + Tight + Preamp + Dual Sat + EQ
         float wahFreq = 420.0f;
         float wahF = 0.0f;
         if (wahOn) {
@@ -601,7 +794,6 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             s[c] = x;
         }
 
-        // Sag & boost compression
         const float sagDet = std::max(std::abs(s[0]), std::abs(s[1]));
         sagEnv = sagDet > sagEnv
                      ? (sagEnv * sagAttack + sagDet * (1.0f - sagAttack))
@@ -617,7 +809,6 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         s[0] *= sagGain * compGain;
         s[1] *= sagGain * compGain;
 
-        // Post-EQ & voicing
         for (int c = 0; c < 2; ++c) {
             auto& st = chState[static_cast<size_t>(c)];
             float x = s[c];
@@ -657,6 +848,7 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         }
     }
 
+    applyChaosStage(buffer);
     applyIrStage(buffer);
 }
 
