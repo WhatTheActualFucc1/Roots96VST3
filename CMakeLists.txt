@@ -6,7 +6,6 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Поиск или подтягивание JUCE (если уже лежит в build-win/_deps/juce-src, FetchContent подхватит без повторной скачки)
 include(FetchContent)
 if(NOT DEFINED JUCE_SOURCE_DIR)
     if(EXISTS "${CMAKE_BINARY_DIR}/_deps/juce-src/CMakeLists.txt")
@@ -50,7 +49,6 @@ target_sources(Roots96V67
         Source/PluginEditor.cpp
 )
 
-# Бинарные ассеты (если папка Assets существует)
 set(ROOTS96_ASSETS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Assets")
 set(ROOTS96_HAS_ASSETS 0)
 
