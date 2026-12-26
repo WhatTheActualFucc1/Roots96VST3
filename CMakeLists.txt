@@ -29,8 +29,6 @@ target_sources(Roots96V67 PRIVATE
   Source/Roots96Dsp.h
   Source/PluginProcessor.h
   Source/PluginProcessor.cpp
-  Source/PluginEditor.h
-  Source/PluginEditor.cpp
 )
 
 target_compile_definitions(Roots96V67 PUBLIC
@@ -46,6 +44,3 @@ target_link_libraries(Roots96V67 PRIVATE
   juce::juce_recommended_lto_flags
   juce::juce_recommended_warning_flags
 )
-
-# Опционально: добавьте clap-juce-extensions рядом и подключите clap_juce_extensions_juce
-# для сборки цели Roots96V67_CLAP (см. README free-audio/clap-juce-extensions).
