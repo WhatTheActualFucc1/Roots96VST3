@@ -1,6 +1,5 @@
 // PluginProcessor.cpp
 #include "PluginProcessor.h"
-#include "PluginEditor.h"
 
 namespace {
 juce::AudioProcessorValueTreeState::ParameterLayout makeLayout() {
