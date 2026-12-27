@@ -372,8 +372,10 @@ Roots96AudioProcessorEditor::Roots96AudioProcessorEditor(Roots96AudioProcessor& 
         if (k.slider) k.slider->setVisible(false);
 
     setResizable(true, true);
-    setResizeLimits(1024, 580, 2100, 1200);
-    setSize(1360, 740);
+    // Match the 1536:878 chassis artwork aspect ratio so metal panels are not
+    // horizontally/vertically distorted in the default editor geometry.
+    setResizeLimits(1024, 585, 2100, 1201);
+    setSize(1360, 777);
 
     startTimerHz(30);
 }
@@ -1840,13 +1842,15 @@ void Roots96AudioProcessorEditor::paintChaosDrawer(juce::Graphics& g, juce::Colo
 }
 
 void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
-    const auto full = getLocalBounds().toFloat();
-
     // Gemini chassis is the unified metal backplate; all interactive controls remain JUCE-drawn above it.
     if (geminiChassisSprite.isValid()) {
-        g.drawImage(geminiChassisSprite, full, juce::RectanglePlacement::stretchToFit);
+        g.drawImageWithin(geminiChassisSprite, getLocalBounds().getX(), getLocalBounds().getY(),
+                          getLocalBounds().getWidth(), getLocalBounds().getHeight(),
+                          juce::RectanglePlacement::centred);
     } else if (backgroundSprite.isValid()) {
-        g.drawImage(backgroundSprite, full, juce::RectanglePlacement::stretchToFit);
+        g.drawImageWithin(backgroundSprite, getLocalBounds().getX(), getLocalBounds().getY(),
+                          getLocalBounds().getWidth(), getLocalBounds().getHeight(),
+                          juce::RectanglePlacement::centred);
     } else {
         drawSpriteFallbackBackground(g);
     }
