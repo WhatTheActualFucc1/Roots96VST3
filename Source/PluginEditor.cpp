@@ -101,8 +101,10 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawRotarySlider(
         }
     }
 
-    slider.getLookAndFeel().drawRotarySlider(g, x, y, width, height, sliderPos,
-                                            rotaryStartAngle, rotaryEndAngle, slider);
+    // Call the JUCE base implementation directly. Calling slider.getLookAndFeel()
+    // here can recurse back into this method when this LookAndFeel is assigned.
+    juce::LookAndFeel_V4::drawRotarySlider(g, x, y, width, height, sliderPos,
+                                           rotaryStartAngle, rotaryEndAngle, slider);
     juce::ignoreUnused(accentColour);
 }
 
@@ -963,7 +965,7 @@ void Roots96AudioProcessorEditor::loadSprites() {
     knobSprite   = loadFirstValidImage({ "roots96_knob_strip_png", "knob_strip_png" });
     toggleSprite = loadFirstValidImage({ "roots96_btn_md_strip_png", "btn_md_strip_png" });
 
-    premiumKnobSprite = loadImageFromBinary("knob_black_gold_large_png");
+    premiumKnobSprite = loadImageFromBinary("knob_black_large_png");
     vuGlassSprite = loadFirstValidImage({ "vu_glass_png" });
     vuNeedleSprite = loadFirstValidImage({ "vu_needle_png" });
     vuDialSprite = loadFirstValidImage({ "vu_dial_png" });
