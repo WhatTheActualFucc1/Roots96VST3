@@ -2038,15 +2038,41 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                 const juce::Colour led = (c.paramId == "boost_en") ? boostLedColour : ledAccent;
                 drawToggleSwitch(g, r, c.label, active, led);
             } else {
-                const bool active = (c.paramId == "channel") ? rageMode : (idx > 0);
+                const bool active = (c.paramId == "channel")
+                    ? (rageMode || thallMode) : (idx > 0);
                 g.setColour(active ? juce::Colour(0xff1a1c22) : juce::Colour(0xff131519));
                 g.fillRoundedRectangle(r, 2.0f);
                 g.setColour(active ? juce::Colour(0x55ffffff) : juce::Colour(0x24ffffff));
                 g.drawRoundedRectangle(r.reduced(0.6f), 2.0f, 1.0f);
+
+                // State LED is a separate control element (not part of the text),
+                // so it remains legible at compact host editor sizes.
+                const float ledSize = juce::jlimit(9.0f, 13.0f, r.getHeight() * 0.30f);
+                const juce::Rectangle<float> ledRect(r.getX() + 5.0f,
+                    r.getCentreY() - ledSize * 0.5f, ledSize, ledSize);
+                int ledIndex = 0;
+                if (c.paramId == "channel" && thallMode) ledIndex = 4;
+                else if (c.paramId == "channel" && rageMode) ledIndex = 2;
+                else if (c.paramId == "boost_char") ledIndex = 6;
+                else if (c.paramId == "wah_en" || c.paramId == "oct_en" || c.paramId == "ps_en")
+                    ledIndex = 4;
+                if (active && geminiLedSprites[static_cast<size_t>(ledIndex)].isValid()) {
+                    g.drawImage(geminiLedSprites[static_cast<size_t>(ledIndex)], ledRect,
+                                juce::RectanglePlacement::centred);
+                } else {
+                    g.setColour(active ? ledAccent : juce::Colour(0xff34373f));
+                    g.fillEllipse(ledRect.reduced(1.5f));
+                    if (active) {
+                        g.setColour(ledAccent.withAlpha(0.28f));
+                        g.fillEllipse(ledRect.expanded(2.0f));
+                    }
+                }
+
                 g.setColour(active ? juce::Colour(0xfffff6e5) : juce::Colour(0xffd6cec0));
-                g.setFont(Roots96Ui::makePanelFont(9.0f, true));
+                g.setFont(Roots96Ui::makePanelFont(8.0f, true));
                 g.drawFittedText(c.label + ": " + c.combo->getText().toUpperCase(),
-                                 r.reduced(4.0f, 1.0f).toNearestInt(), juce::Justification::centred, 1);
+                                 r.withTrimmedLeft(ledSize + 10.0f).withTrimmedRight(3.0f)
+                                  .toNearestInt(), juce::Justification::centred, 1);
             }
         }
 
@@ -2183,8 +2209,8 @@ void Roots96AudioProcessorEditor::resized() {
 
     area.removeFromTop(8);
 
-    const int gap = 8;
-    const int secH = juce::jmax(136, (area.getHeight() - gap) / 2);
+    const int gap = juce::jmax(6, juce::roundToInt(area.getHeight() * 0.012f));
+    const int secH = juce::jmax(126, (area.getHeight() - gap) / 2);
     preampSectionRect   = area.removeFromTop(secH);
     area.removeFromTop(gap);
     dynamicsSectionRect = area;
@@ -2202,7 +2228,9 @@ void Roots96AudioProcessorEditor::resized() {
         // Keep the full knob silhouette inside the inset metal face. The chassis
         // has a visible screw/frame margin at both ends; a narrow 12 px inset
         // let the first and last knobs hang over that frame.
-        const auto rowRect = sec.reduced(72, 0).withTrimmedTop(36).withTrimmedBottom(6);
+        const int horizontalInset = juce::jlimit(34, 64, sec.getWidth() / 22);
+        const auto rowRect = sec.reduced(horizontalInset, 0)
+                                .withTrimmedTop(34).withTrimmedBottom(5);
         const int cellW = rowRect.getWidth() / n;
 
         for (int i = 0; i < n; ++i) {
