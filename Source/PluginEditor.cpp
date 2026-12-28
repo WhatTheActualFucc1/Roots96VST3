@@ -1593,42 +1593,6 @@ void Roots96AudioProcessorEditor::layoutDrawers() {
     irDrawerRect = juce::Rectangle<int>(getWidth() - irVisibleW, 0, drawerW, getHeight());
     chaosDrawerRect = juce::Rectangle<int>(chaosVisibleW - drawerW, 0, drawerW, getHeight());
 
-    auto drawInnerButtonRing = [&](const juce::Rectangle<float>& circle,
-                                   float diam,
-                                   bool active,
-                                   juce::Colour ringCol) {
-        if (!powerOn || !active)
-            return;
-
-        const float outerR = diam * 0.385f;
-        const float innerR = diam * 0.285f;
-        juce::Path ringPath;
-        ringPath.addEllipse(circle.getCentreX() - outerR, circle.getCentreY() - outerR,
-                              outerR * 2.0f, outerR * 2.0f);
-        ringPath.addEllipse(circle.getCentreX() - innerR, circle.getCentreY() - innerR,
-                              innerR * 2.0f, innerR * 2.0f);
-        ringPath.setUsingNonZeroWinding(false);
-
-        juce::Graphics::ScopedSaveState clipState(g);
-        g.reduceClipRegion(circle.reduced(diam * 0.07f).toNearestInt());
-
-        // Inner soft glow along the ring
-        g.setColour(ringCol.withAlpha(0.32f));
-        g.fillEllipse(circle.getCentreX() - outerR * 1.12f,
-                      circle.getCentreY() - outerR * 1.12f,
-                      outerR * 2.24f, outerR * 2.24f);
-
-        // Bright saturated ring body
-        g.setColour(ringCol.withAlpha(1.0f));
-        g.fillPath(ringPath);
-
-        // Crisp hot highlight core on the ring
-        g.setColour(ringCol.brighter(0.65f).withAlpha(0.92f));
-        g.drawEllipse(circle.getCentreX() - (outerR + innerR) * 0.5f,
-                      circle.getCentreY() - (outerR + innerR) * 0.5f,
-                      (outerR + innerR), (outerR + innerR), 1.4f);
-    };
-
     const bool irActive = irDrawerProgress > 0.02f;
     const bool chaosActive = chaosDrawerProgress > 0.02f;
     const bool irShowControls = irDrawerProgress > 0.35f;
@@ -1955,6 +1919,42 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     const bool powerOn = (!toggles.empty() && toggles[0].button)
                              ? toggles[0].button->getToggleState()
                              : true;
+    auto drawInnerButtonRing = [&](const juce::Rectangle<float>& circle,
+                                   float diam,
+                                   bool active,
+                                   juce::Colour ringCol) {
+        if (!powerOn || !active)
+            return;
+
+        const float outerR = diam * 0.385f;
+        const float innerR = diam * 0.285f;
+        juce::Path ringPath;
+        ringPath.addEllipse(circle.getCentreX() - outerR, circle.getCentreY() - outerR,
+                              outerR * 2.0f, outerR * 2.0f);
+        ringPath.addEllipse(circle.getCentreX() - innerR, circle.getCentreY() - innerR,
+                              innerR * 2.0f, innerR * 2.0f);
+        ringPath.setUsingNonZeroWinding(false);
+
+        juce::Graphics::ScopedSaveState clipState(g);
+        g.reduceClipRegion(circle.reduced(diam * 0.07f).toNearestInt());
+
+        // Inner soft glow along the ring
+        g.setColour(ringCol.withAlpha(0.32f));
+        g.fillEllipse(circle.getCentreX() - outerR * 1.12f,
+                      circle.getCentreY() - outerR * 1.12f,
+                      outerR * 2.24f, outerR * 2.24f);
+
+        // Bright saturated ring body
+        g.setColour(ringCol.withAlpha(1.0f));
+        g.fillPath(ringPath);
+
+        // Crisp hot highlight core on the ring
+        g.setColour(ringCol.brighter(0.65f).withAlpha(0.92f));
+        g.drawEllipse(circle.getCentreX() - (outerR + innerR) * 0.5f,
+                      circle.getCentreY() - (outerR + innerR) * 0.5f,
+                      (outerR + innerR), (outerR + innerR), 1.4f);
+    };
+
     const juce::Colour neutralAccent = powerOn ? juce::Colour(0xffd8ccb6)
                                                : juce::Colour(0xff6b707a);
     const juce::Colour ledAccent = powerOn
@@ -1996,6 +1996,20 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     };
 
     if (!headBannerRect.isEmpty()) {
+        if (overChassis) {
+            // Subtle vent slot & plate polish on left/right speaker bays of the chassis
+            const int bayW = juce::roundToInt(headBannerRect.getWidth() * 0.23f);
+            const auto leftBay = juce::Rectangle<int>(headBannerRect.getX() + juce::roundToInt(14.0f * uiScale),
+                                                    headBannerRect.getY() + juce::roundToInt(16.0f * uiScale),
+                                                    bayW,
+                                                    headBannerRect.getHeight() - juce::roundToInt(32.0f * uiScale));
+            const auto rightBay = juce::Rectangle<int>(headBannerRect.getRight() - bayW - juce::roundToInt(14.0f * uiScale),
+                                                     headBannerRect.getY() + juce::roundToInt(16.0f * uiScale),
+                                                     bayW,
+                                                     headBannerRect.getHeight() - juce::roundToInt(32.0f * uiScale));
+            drawVentSlots(g, leftBay, ledAccent);
+            drawVentSlots(g, rightBay, ledAccent);
+        }
         if (!overChassis) {
             drawDarkWoodPlate(headBannerRect, 0.55f, rageMode ? 0.55f : 0.35f);
             g.setColour(juce::Colour(0xcc000000));
@@ -2417,11 +2431,11 @@ void Roots96AudioProcessorEditor::resized() {
             const auto firstBox = choices[dynIndices[0]].bounds;
             const auto lastBox  = choices[dynIndices[2]].bounds;
             const int spanX = firstBox.getX();
-            const int spanW = juce::jmax(3, lastBox.getRight() - spanX);
-            const int slotW = spanW / 3;
+            const int dynSpanW = juce::jmax(3, lastBox.getRight() - spanX);
+            const int slotW = dynSpanW / 3;
             for (int k = 0; k < 3; ++k) {
                 const int sx = spanX + k * slotW;
-                const int sw = (k == 2) ? (spanX + spanW - sx) : slotW;
+                const int sw = (k == 2) ? (spanX + dynSpanW - sx) : slotW;
                 choices[dynIndices[static_cast<size_t>(k)]].bounds =
                     juce::Rectangle<int>(sx, firstBox.getY(), sw, firstBox.getHeight());
             }
