@@ -2011,8 +2011,8 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             g.drawText("PRESET", presetBox.getX(), presetBox.getY() - juce::roundToInt(13.0f * uiScale),
                        presetBox.getWidth(), juce::roundToInt(12.0f * uiScale), juce::Justification::centred);
 
-            // Subtle orange or dim grey frame around presetCombo
-            const auto cb = presetBox.toFloat().expanded(1.5f);
+            // Subtle orange or dim grey frame around presetBox
+            const auto cb = presetBox.getBounds().toFloat().expanded(1.5f);
             g.setColour(powerOn ? juce::Colour(0xffe07b35).withAlpha(0.75f) : juce::Colour(0xff52565e));
             g.drawRoundedRectangle(cb, 2.5f, powerOn ? 1.5f : 1.0f);
 
