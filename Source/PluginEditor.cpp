@@ -944,7 +944,10 @@ juce::Colour Roots96AudioProcessorEditor::getChannelColour(int channelIndex,
 
 void Roots96AudioProcessorEditor::loadSprites() {
     backgroundSprite   = loadFirstValidImage({ "roots96_panel_bg_png", "roots96_panel_bg" });
-    geminiChassisSprite = loadFirstValidImage({ "roots96_gemini_full_chassis_reference_png" });
+    geminiChassisSprite = loadFirstValidImage({ "roots96_gemini_full_chassis_reference_png",
+                                                          "roots96_gemini_full_chassis_reference" });
+    controlStripSprite  = loadFirstValidImage({ "roots96_gemini_control_strip_png",
+                                                          "roots96_gemini_control_strip" });
     plateBgSprite      = loadFirstValidImage({ "roots96_plate_bg_png", "roots96_plate_bg" });
     plateDarkBgSprite  = loadFirstValidImage({ "roots96_plate_dark_bg_png", "roots96_plate_dark_bg" });
     logoSprite         = loadFirstValidImage({ "logo_strip_png", "roots96_logo_strip_png" });
@@ -1996,20 +1999,7 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     };
 
     if (!headBannerRect.isEmpty()) {
-        if (overChassis) {
-            // Subtle vent slot & plate polish on left/right speaker bays of the chassis
-            const int bayW = juce::roundToInt(headBannerRect.getWidth() * 0.23f);
-            const auto leftBay = juce::Rectangle<int>(headBannerRect.getX() + juce::roundToInt(14.0f * uiScale),
-                                                    headBannerRect.getY() + juce::roundToInt(16.0f * uiScale),
-                                                    bayW,
-                                                    headBannerRect.getHeight() - juce::roundToInt(32.0f * uiScale));
-            const auto rightBay = juce::Rectangle<int>(headBannerRect.getRight() - bayW - juce::roundToInt(14.0f * uiScale),
-                                                     headBannerRect.getY() + juce::roundToInt(16.0f * uiScale),
-                                                     bayW,
-                                                     headBannerRect.getHeight() - juce::roundToInt(32.0f * uiScale));
-            drawVentSlots(g, leftBay, ledAccent);
-            drawVentSlots(g, rightBay, ledAccent);
-        }
+
         if (!overChassis) {
             drawDarkWoodPlate(headBannerRect, 0.55f, rageMode ? 0.55f : 0.35f);
             g.setColour(juce::Colour(0xcc000000));
@@ -2095,7 +2085,9 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     }
 
     if (!stripBarRect.isEmpty()) {
-        if (!overChassis) {
+        if (controlStripSprite.isValid()) {
+            g.drawImage(controlStripSprite, stripBarRect.toFloat(), juce::RectanglePlacement::stretchToFit);
+        } else if (!overChassis) {
             g.setColour(juce::Colour(0xf80b0c0f));
             g.fillRect(stripBarRect);
             g.setColour(juce::Colour(0x24ffffff));
@@ -2395,18 +2387,18 @@ void Roots96AudioProcessorEditor::resized() {
     savePresetButton.setBounds(spanLeft + stepX, btnY, btnDiam, btnDiam);
     deletePresetButton.setBounds(spanLeft + stepX * 2, btnY, btnDiam, btnDiam);
 
-    // Strip bar inner controls (choices + CHAOS + CAB IR)
-    auto stripInner = stripBarRect.reduced(juce::roundToInt(10.0f * uiScale),
+    // Strip bar inner controls (choices + CHAOS + CAB IR) with balanced rack spacing
+    auto stripInner = stripBarRect.reduced(juce::roundToInt(16.0f * uiScale),
                                            juce::roundToInt(6.0f * uiScale));
-    const int sideBtnW = juce::roundToInt(76.0f * uiScale);
-    const int sideGap = juce::roundToInt(6.0f * uiScale);
+    const int sideBtnW = juce::roundToInt(74.0f * uiScale);
+    const int sideGap = juce::roundToInt(10.0f * uiScale);
     irButtonRect = stripInner.removeFromRight(sideBtnW);
     stripInner.removeFromRight(sideGap);
     chaosButtonRect = stripInner.removeFromRight(sideBtnW);
-    stripInner.removeFromRight(sideGap);
+    stripInner.removeFromRight(juce::roundToInt(14.0f * uiScale));
 
     if (!choices.empty()) {
-        const int choiceGap = juce::roundToInt(6.0f * uiScale);
+        const int choiceGap = juce::roundToInt(10.0f * uiScale);
         const int count = static_cast<int>(choices.size());
         const int totalGaps = choiceGap * juce::jmax(0, count - 1);
         const int colW = juce::jmax(1, (stripInner.getWidth() - totalGaps) / count);
