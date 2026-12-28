@@ -1471,24 +1471,15 @@ void Roots96AudioProcessorEditor::drawToggleSwitch(juce::Graphics& g,
                                                    const juce::String& label,
                                                    bool isOn,
                                                    juce::Colour ledColour) const {
-    const float swSize = juce::jlimit(22.0f, 34.0f, bounds.getHeight() * 0.62f);
-    const juce::Rectangle<float> swRect(bounds.getX() + 4.0f,
+    const float swSize = juce::jlimit(28.0f, 44.0f, bounds.getHeight() * 0.78f);
+    const juce::Rectangle<float> swRect(bounds.getX() + 2.0f,
                                         bounds.getCentreY() - swSize * 0.5f,
                                         swSize, swSize);
 
-    const auto& largeToggle = geminiToggleSprites[0];
-    if (largeToggle.isValid()) {
-        if (isOn) {
-            g.drawImage(largeToggle, swRect, juce::RectanglePlacement::centred);
-        } else {
-            g.saveState();
-            g.addTransform(juce::AffineTransform::rotation(
-                juce::MathConstants<float>::pi,
-                swRect.getCentreX(),
-                swRect.getCentreY()));
-            g.drawImage(largeToggle, swRect, juce::RectanglePlacement::centred);
-            g.restoreState();
-        }
+    // toggle_round_up.png (index 1) for ON, toggle_large_up.png (index 0) for OFF (no rotation)
+    const auto& toggleSpriteToDraw = isOn ? geminiToggleSprites[1] : geminiToggleSprites[0];
+    if (toggleSpriteToDraw.isValid()) {
+        g.drawImage(toggleSpriteToDraw, swRect, juce::RectanglePlacement::centred);
     } else {
         g.setColour(juce::Colour(0xff08090c));
         g.fillRoundedRectangle(swRect, 2.5f);
@@ -2159,7 +2150,10 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         }
         g.setColour(juce::Colour(0xffcbbd9f));
         g.setFont(Roots96Ui::makePanelFont(9.5f * uiScale, true));
-        g.drawText(title, rect.getX() + 12, rect.getY() + 4, rect.getWidth() - 24, 14,
+        const int padX = juce::roundToInt(18.0f * uiScale);
+        const int padY = juce::roundToInt(10.0f * uiScale);
+        g.drawText(title, rect.getX() + padX, rect.getY() + padY,
+                   rect.getWidth() - padX * 2, juce::roundToInt(14.0f * uiScale),
                    juce::Justification::centredLeft);
     };
 
@@ -2275,7 +2269,7 @@ void Roots96AudioProcessorEditor::resized() {
             return;
 
         const int horizontalInset = juce::roundToInt(14.0f * uiScale);
-        const int topPad = juce::roundToInt(22.0f * uiScale);
+        const int topPad = juce::roundToInt(28.0f * uiScale);
         const int bottomPad = juce::roundToInt(6.0f * uiScale);
 
         const auto contentRect = sec.reduced(horizontalInset, 0)
