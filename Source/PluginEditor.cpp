@@ -138,6 +138,10 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawButtonText(
 }
 
 namespace {
+juce::Image& sharedControlStripSprite() {
+    static juce::Image img;
+    return img;
+}
 juce::String normalizeResourceKey(const juce::String& s) {
     return s.toLowerCase().removeCharacters("_- .");
 }
@@ -946,7 +950,7 @@ void Roots96AudioProcessorEditor::loadSprites() {
     backgroundSprite   = loadFirstValidImage({ "roots96_panel_bg_png", "roots96_panel_bg" });
     geminiChassisSprite = loadFirstValidImage({ "roots96_gemini_full_chassis_reference_png",
                                                           "roots96_gemini_full_chassis_reference" });
-    controlStripSprite  = loadFirstValidImage({ "roots96_gemini_control_strip_png",
+    sharedControlStripSprite() = loadFirstValidImage({ "roots96_gemini_control_strip_png",
                                                           "roots96_gemini_control_strip" });
     plateBgSprite      = loadFirstValidImage({ "roots96_plate_bg_png", "roots96_plate_bg" });
     plateDarkBgSprite  = loadFirstValidImage({ "roots96_plate_dark_bg_png", "roots96_plate_dark_bg" });
@@ -1858,7 +1862,7 @@ void Roots96AudioProcessorEditor::paintChaosDrawer(juce::Graphics& g, juce::Colo
         const bool inTune = detectedHz > 1.0f && std::abs(smoothedCents) < 4.0f;
 
         g.setColour(juce::Colour(0x44ffffff));
-        g.drawVerticalLine(juce::roundToInt(bar.getCentreX()), bar.getY(), bar.getBottom());
+        g.drawVerticalLine(juce::roundToInt(bar.getCentreX()), juce::roundToInt(bar.getY()), juce::roundToInt(bar.getBottom()));
 
         g.setColour(inTune ? juce::Colour(0xff38d977) : accent);
         g.fillRoundedRectangle(markerX - 4.0f, bar.getY() - 2.0f, 8.0f, bar.getHeight() + 4.0f, 2.0f);
@@ -2085,8 +2089,8 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     }
 
     if (!stripBarRect.isEmpty()) {
-        if (controlStripSprite.isValid()) {
-            g.drawImage(controlStripSprite, stripBarRect.toFloat(), juce::RectanglePlacement::stretchToFit);
+        if (sharedControlStripSprite().isValid()) {
+            g.drawImage(sharedControlStripSprite(), stripBarRect.toFloat(), juce::RectanglePlacement::stretchToFit);
         } else if (!overChassis) {
             g.setColour(juce::Colour(0xf80b0c0f));
             g.fillRect(stripBarRect);
