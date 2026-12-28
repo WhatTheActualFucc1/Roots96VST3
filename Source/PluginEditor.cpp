@@ -2352,7 +2352,7 @@ void Roots96AudioProcessorEditor::resized() {
 
     // 4 main horizontal rack units matching the chassis render inside the rack ears
     headBannerRect      = normRect(0.068f, 0.042f, 0.864f, 0.292f);
-    stripBarRect        = normRect(0.072f, 0.356f, 0.856f, 0.088f);
+    stripBarRect        = normRect(0.068f, 0.342f, 0.864f, 0.096f);
     preampSectionRect   = normRect(0.068f, 0.446f, 0.864f, 0.248f);
     dynamicsSectionRect = normRect(0.068f, 0.702f, 0.864f, 0.256f);
 
