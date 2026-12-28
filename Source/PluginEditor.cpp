@@ -2002,7 +2002,43 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                              juce::Justification::centred, 1);
         }
 
-        if (!presetPanelRect.isEmpty()
+    auto drawInnerButtonRing = [&](const juce::Rectangle<float>& circle,
+                                   float diam,
+                                   bool active,
+                                   juce::Colour ringCol) {
+        if (!powerOn || !active)
+            return;
+
+        const float outerR = diam * 0.385f;
+        const float innerR = diam * 0.285f;
+        juce::Path ringPath;
+        ringPath.addEllipse(circle.getCentreX() - outerR, circle.getCentreY() - outerR,
+                              outerR * 2.0f, outerR * 2.0f);
+        ringPath.addEllipse(circle.getCentreX() - innerR, circle.getCentreY() - innerR,
+                              innerR * 2.0f, innerR * 2.0f);
+        ringPath.setUsingNonZeroWinding(false);
+
+        juce::Graphics::ScopedSaveState clipState(g);
+        g.reduceClipRegion(circle.reduced(diam * 0.07f).toNearestInt());
+
+        // Inner soft glow along the ring
+        g.setColour(ringCol.withAlpha(0.32f));
+        g.fillEllipse(circle.getCentreX() - outerR * 1.12f,
+                      circle.getCentreY() - outerR * 1.12f,
+                      outerR * 2.24f, outerR * 2.24f);
+
+        // Bright saturated ring body
+        g.setColour(ringCol.withAlpha(1.0f));
+        g.fillPath(ringPath);
+
+        // Crisp hot highlight core on the ring
+        g.setColour(ringCol.brighter(0.65f).withAlpha(0.92f));
+        g.drawEllipse(circle.getCentreX() - (outerR + innerR) * 0.5f,
+                      circle.getCentreY() - (outerR + innerR) * 0.5f,
+                      (outerR + innerR), (outerR + innerR), 1.4f);
+    };
+
+                if (!presetPanelRect.isEmpty()
             && (!irActive || !presetPanelRect.intersects(irDrawerRect))
             && (!chaosActive || !presetPanelRect.intersects(chaosDrawerRect))) {
             // Preset label & glow state matching amplifier power
@@ -2030,18 +2066,7 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                     g.setColour(juce::Colour(0xff2c2f36));
                     g.fillEllipse(circle);
                 }
-                if (powerOn) {
-                    const float outerR = diam * 0.43f;
-                    const float innerR = diam * 0.36f;
-                    juce::Path ringPath;
-                    ringPath.addEllipse(circle.getCentreX() - outerR, circle.getCentreY() - outerR,
-                                          outerR * 2.0f, outerR * 2.0f);
-                    ringPath.addEllipse(circle.getCentreX() - innerR, circle.getCentreY() - innerR,
-                                          innerR * 2.0f, innerR * 2.0f);
-                    ringPath.setUsingNonZeroWinding(false);
-                    g.setColour(juce::Colour(0xffff8a24));
-                    g.fillPath(ringPath);
-                }
+                drawInnerButtonRing(circle, diam, powerOn, ledAccent);
                 g.setColour(powerOn ? juce::Colour(0xfffff6e5) : juce::Colour(0xffa8adb5));
                 g.setFont(Roots96Ui::makePanelFont(7.2f * uiScale, true));
                 g.drawFittedText(text, circle.toNearestInt().reduced(2, 2), juce::Justification::centred, 1);
@@ -2230,36 +2255,17 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                 return;
             const auto& sprite = geminiButtonSprites[1];
             const auto rf = rect.toFloat();
+            const float side = juce::jmin(rf.getWidth(), rf.getHeight());
+            const auto circle = juce::Rectangle<float>(rf.getCentreX() - side * 0.5f,
+                                                       rf.getCentreY() - side * 0.5f,
+                                                       side, side);
             if (sprite.isValid()) {
-                g.drawImage(sprite, rf, juce::RectanglePlacement::centred);
+                g.drawImage(sprite, circle, juce::RectanglePlacement::centred);
             } else {
                 g.setColour(juce::Colour(0xff282b30));
-                g.fillEllipse(rf.reduced(2.0f));
+                g.fillEllipse(circle.reduced(2.0f));
             }
-            if (powerOn) {
-                const float side = juce::jmin(rf.getWidth(), rf.getHeight());
-                const auto ringBounds = juce::Rectangle<float>(rf.getCentreX() - side * 0.5f,
-                                                             rf.getCentreY() - side * 0.5f,
-                                                             side, side);
-                const float outerR = side * 0.43f;
-                const float innerR = side * 0.36f;
-                juce::Path ringPath;
-                ringPath.addEllipse(ringBounds.getCentreX() - outerR, ringBounds.getCentreY() - outerR,
-                                      outerR * 2.0f, outerR * 2.0f);
-                ringPath.addEllipse(ringBounds.getCentreX() - innerR, ringBounds.getCentreY() - innerR,
-                                      innerR * 2.0f, innerR * 2.0f);
-                ringPath.setUsingNonZeroWinding(false);
-
-                g.setColour(juce::Colour(0xffff7b1c).withAlpha(isLit ? 0.35f : 0.22f));
-                g.fillEllipse(ringBounds.getCentreX() - outerR * 1.06f,
-                              ringBounds.getCentreY() - outerR * 1.06f,
-                              outerR * 2.12f, outerR * 2.12f);
-                g.setColour(juce::Colour(0xffff8a24));
-                g.fillPath(ringPath);
-                g.setColour(juce::Colour(0xffffc278).withAlpha(0.70f));
-                g.drawEllipse(ringBounds.getCentreX() - innerR, ringBounds.getCentreY() - innerR,
-                              innerR * 2.0f, innerR * 2.0f, 1.0f);
-            }
+            drawInnerButtonRing(circle, side, powerOn && isLit, ledAccent);
             g.setColour(powerOn ? juce::Colour(0xfffff6e5) : juce::Colour(0xffa8adb5));
             g.setFont(Roots96Ui::makePanelFont(7.8f * uiScale, true));
             g.drawFittedText(label, rect.reduced(4, 2), juce::Justification::centred, 1);
