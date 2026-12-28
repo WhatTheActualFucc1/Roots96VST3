@@ -2016,19 +2016,35 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             g.setColour(powerOn ? juce::Colour(0xffe07b35).withAlpha(0.75f) : juce::Colour(0xff52565e));
             g.drawRoundedRectangle(cb, 2.5f, powerOn ? 1.5f : 1.0f);
 
-            // Draw LOAD / SAVE / DEL sprites underneath presetBox
-            const auto& btnSprite = powerOn ? geminiButtonSprites[0] : geminiButtonSprites[1];
+            // Draw round LOAD / SAVE / DEL sprites underneath presetBox with 1:1 / non-stretched aspect
+            const auto& btnSprite = geminiButtonSprites[1];
             auto drawPresetSpriteBtn = [&](const juce::TextButton& btn, const juce::String& text) {
                 const auto r = btn.getBounds().toFloat();
+                const float diam = juce::jmin(r.getWidth(), r.getHeight());
+                const auto circle = juce::Rectangle<float>(r.getCentreX() - diam * 0.5f,
+                                                           r.getCentreY() - diam * 0.5f,
+                                                           diam, diam);
                 if (btnSprite.isValid()) {
-                    g.drawImage(btnSprite, r, juce::RectanglePlacement::stretchToFit);
+                    g.drawImage(btnSprite, circle, juce::RectanglePlacement::centred);
                 } else {
-                    g.setColour(powerOn ? juce::Colour(0xffc96d28) : juce::Colour(0xff3a3d42));
-                    g.fillRoundedRectangle(r, 3.0f);
+                    g.setColour(juce::Colour(0xff2c2f36));
+                    g.fillEllipse(circle);
+                }
+                if (powerOn) {
+                    const float outerR = diam * 0.43f;
+                    const float innerR = diam * 0.36f;
+                    juce::Path ringPath;
+                    ringPath.addEllipse(circle.getCentreX() - outerR, circle.getCentreY() - outerR,
+                                          outerR * 2.0f, outerR * 2.0f);
+                    ringPath.addEllipse(circle.getCentreX() - innerR, circle.getCentreY() - innerR,
+                                          innerR * 2.0f, innerR * 2.0f);
+                    ringPath.setUsingNonZeroWinding(false);
+                    g.setColour(juce::Colour(0xffff8a24));
+                    g.fillPath(ringPath);
                 }
                 g.setColour(powerOn ? juce::Colour(0xfffff6e5) : juce::Colour(0xffa8adb5));
-                g.setFont(Roots96Ui::makePanelFont(8.5f * uiScale, true));
-                g.drawText(text, btn.getBounds(), juce::Justification::centred);
+                g.setFont(Roots96Ui::makePanelFont(7.2f * uiScale, true));
+                g.drawFittedText(text, circle.toNearestInt().reduced(2, 2), juce::Justification::centred, 1);
             };
             drawPresetSpriteBtn(applyPresetButton, "LOAD");
             drawPresetSpriteBtn(savePresetButton, "SAVE");
@@ -2047,6 +2063,102 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             g.drawRect(stripBarRect.toFloat(), 1.0f);
         }
 
+        // Merge WAH, OCT, PITCH rectangular cavities into one unified recess with three evenly spaced toggles
+        juce::Rectangle<float> dynGroupUnion;
+        for (const auto& c : choices) {
+            if (c.combo == nullptr)
+                continue;
+            if (c.paramId == "wah_en" || c.paramId == "oct_en" || c.paramId == "ps_en") {
+                const auto cf = c.bounds.toFloat();
+                dynGroupUnion = dynGroupUnion.isEmpty() ? cf : dynGroupUnion.getUnion(cf);
+            }
+        }
+        if (!dynGroupUnion.isEmpty()) {
+            const auto mergedBox = dynGroupUnion.expanded(4.0f, 1.0f);
+            g.setColour(juce::Colour(0xfc07080a));
+            g.fillRoundedRectangle(mergedBox, 3.0f);
+            g.setColour(juce::Colour(0x32ffffff));
+            g.drawRoundedRectangle(mergedBox.reduced(0.5f), 3.0f, 1.0f);
+        }
+
+        auto drawCenteredEffectToggle = [&](const juce::Rectangle<float>& r,
+                                            const juce::String& label,
+                                            bool active,
+                                            juce::Colour ledCol) {
+            const float swSize = juce::jlimit(26.0f, 38.0f, r.getHeight() * 0.64f);
+            const float ledSize = juce::jlimit(8.0f, 11.0f, r.getHeight() * 0.20f);
+            const float lblH = juce::jmax(10.0f, 11.0f * uiScale);
+            const float stH = juce::jmax(9.0f, 9.5f * uiScale);
+            const float gap = 2.0f;
+            const float blockH = lblH + gap + ledSize + gap + stH;
+            const float topY = r.getCentreY() - blockH * 0.5f;
+
+            const float pairGap = 5.0f;
+            const float pairW = swSize + pairGap + ledSize;
+            const float pairLeft = r.getCentreX() - pairW * 0.5f;
+            const float midBandY = topY + lblH + gap;
+
+            const juce::Rectangle<float> swRect(pairLeft,
+                                                midBandY + (ledSize - swSize) * 0.5f,
+                                                swSize, swSize);
+            const auto& toggleSpriteToDraw = active ? geminiToggleSprites[1] : geminiToggleSprites[0];
+            if (toggleSpriteToDraw.isValid()) {
+                g.drawImage(toggleSpriteToDraw, swRect, juce::RectanglePlacement::centred);
+            } else {
+                g.setColour(juce::Colour(0xff08090c));
+                g.fillRoundedRectangle(swRect, 2.5f);
+                g.setColour(juce::Colour(0x36ffffff));
+                g.drawRoundedRectangle(swRect.reduced(0.5f), 2.5f, 0.8f);
+            }
+
+            const juce::Rectangle<float> ledRect(pairLeft + swSize + pairGap,
+                                                 midBandY,
+                                                 ledSize, ledSize);
+            int ledIndex = 0;
+            if (ledCol.getBlue() > ledCol.getRed() + 25) ledIndex = 4;
+            else if (ledCol.getRed() > 180 && ledCol.getGreen() < 130) ledIndex = 2;
+            else if (ledCol.getRed() > 180 && ledCol.getGreen() > 100) ledIndex = 6;
+            else if (ledCol.getGreen() > 140) ledIndex = 0;
+
+            if (active) {
+                juce::ColourGradient glow(ledCol.withAlpha(0.75f), ledRect.getCentreX(), ledRect.getCentreY(),
+                                          ledCol.withAlpha(0.0f), ledRect.getCentreX(), ledRect.getCentreY(), true);
+                glow.addColour(0.45, ledCol.withAlpha(0.32f));
+                g.setGradientFill(glow);
+                g.fillEllipse(ledRect.expanded(5.0f));
+
+                if (geminiLedSprites[static_cast<size_t>(ledIndex)].isValid())
+                    g.drawImage(geminiLedSprites[static_cast<size_t>(ledIndex)], ledRect, juce::RectanglePlacement::centred);
+
+                g.setColour(ledCol.brighter(0.35f));
+                g.fillEllipse(ledRect.reduced(1.6f));
+                g.setColour(juce::Colours::white.withAlpha(0.80f));
+                g.fillEllipse(ledRect.reduced(3.6f).translated(-0.5f, -0.5f));
+            } else {
+                if (geminiLedSprites[1].isValid())
+                    g.drawImage(geminiLedSprites[1], ledRect, juce::RectanglePlacement::centred);
+                g.setColour(juce::Colour(0xff23262c));
+                g.fillEllipse(ledRect.reduced(1.8f));
+            }
+
+            const auto lblRect = juce::Rectangle<int>(juce::roundToInt(r.getX()),
+                                                      juce::roundToInt(topY),
+                                                      juce::roundToInt(r.getWidth()),
+                                                      juce::roundToInt(lblH));
+            const auto stRect = juce::Rectangle<int>(juce::roundToInt(r.getX()),
+                                                     juce::roundToInt(midBandY + ledSize + gap),
+                                                     juce::roundToInt(r.getWidth()),
+                                                     juce::roundToInt(stH));
+
+            g.setColour(active ? juce::Colour(0xfffff6e5) : juce::Colour(0xffcfc7b8));
+            g.setFont(Roots96Ui::makePanelFont(8.2f * uiScale, true));
+            g.drawFittedText(label, lblRect, juce::Justification::centred, 1);
+
+            g.setColour(active ? ledCol.brighter(0.25f) : juce::Colour(0xff7f8590));
+            g.setFont(Roots96Ui::makePanelFont(7.5f * uiScale, true));
+            g.drawFittedText(active ? "ON" : "OFF", stRect, juce::Justification::centred, 1);
+        };
+
         for (const auto& c : choices) {
             if (c.combo == nullptr)
                 continue;
@@ -2057,7 +2169,11 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             if (isToggle) {
                 const bool active = idx > 0;
                 const juce::Colour led = (c.paramId == "boost_en") ? boostLedColour : ledAccent;
-                drawToggleSwitch(g, r, c.label, active, led);
+                if (c.paramId == "wah_en" || c.paramId == "oct_en" || c.paramId == "ps_en") {
+                    drawCenteredEffectToggle(r, c.label, active, led);
+                } else {
+                    drawToggleSwitch(g, r, c.label, active, led);
+                }
             } else {
                 const bool active = (c.paramId == "channel")
                     ? (rageMode || thallMode) : (idx > 0);
@@ -2112,16 +2228,41 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         auto drawStripSpriteBtn = [&](const juce::Rectangle<int>& rect, const juce::String& label, bool isLit) {
             if (rect.isEmpty())
                 return;
-            const auto& sprite = isLit ? geminiButtonSprites[0] : geminiButtonSprites[1];
+            const auto& sprite = geminiButtonSprites[1];
+            const auto rf = rect.toFloat();
             if (sprite.isValid()) {
-                g.drawImage(sprite, rect.toFloat(), juce::RectanglePlacement::stretchToFit);
+                g.drawImage(sprite, rf, juce::RectanglePlacement::centred);
             } else {
-                g.setColour(isLit ? juce::Colour(0xffc96d28) : juce::Colour(0xff3a3d42));
-                g.fillRoundedRectangle(rect.toFloat(), 3.0f);
+                g.setColour(juce::Colour(0xff282b30));
+                g.fillEllipse(rf.reduced(2.0f));
             }
-            g.setColour(isLit ? juce::Colour(0xfffff6e5) : juce::Colour(0xffa8adb5));
-            g.setFont(Roots96Ui::makePanelFont(8.2f * uiScale, true));
-            g.drawText(label, rect, juce::Justification::centred);
+            if (powerOn) {
+                const float side = juce::jmin(rf.getWidth(), rf.getHeight());
+                const auto ringBounds = juce::Rectangle<float>(rf.getCentreX() - side * 0.5f,
+                                                             rf.getCentreY() - side * 0.5f,
+                                                             side, side);
+                const float outerR = side * 0.43f;
+                const float innerR = side * 0.36f;
+                juce::Path ringPath;
+                ringPath.addEllipse(ringBounds.getCentreX() - outerR, ringBounds.getCentreY() - outerR,
+                                      outerR * 2.0f, outerR * 2.0f);
+                ringPath.addEllipse(ringBounds.getCentreX() - innerR, ringBounds.getCentreY() - innerR,
+                                      innerR * 2.0f, innerR * 2.0f);
+                ringPath.setUsingNonZeroWinding(false);
+
+                g.setColour(juce::Colour(0xffff7b1c).withAlpha(isLit ? 0.35f : 0.22f));
+                g.fillEllipse(ringBounds.getCentreX() - outerR * 1.06f,
+                              ringBounds.getCentreY() - outerR * 1.06f,
+                              outerR * 2.12f, outerR * 2.12f);
+                g.setColour(juce::Colour(0xffff8a24));
+                g.fillPath(ringPath);
+                g.setColour(juce::Colour(0xffffc278).withAlpha(0.70f));
+                g.drawEllipse(ringBounds.getCentreX() - innerR, ringBounds.getCentreY() - innerR,
+                              innerR * 2.0f, innerR * 2.0f, 1.0f);
+            }
+            g.setColour(powerOn ? juce::Colour(0xfffff6e5) : juce::Colour(0xffa8adb5));
+            g.setFont(Roots96Ui::makePanelFont(7.8f * uiScale, true));
+            g.drawFittedText(label, rect.reduced(4, 2), juce::Justification::centred, 1);
         };
 
         drawStripSpriteBtn(chaosButtonRect, getChoiceIndex("chaos_en", 0) > 0 ? "CHAOS ON" : "CHAOS", powerOn);
@@ -2211,26 +2352,28 @@ void Roots96AudioProcessorEditor::resized() {
 
     // Head banner inner elements
     headBadgeRect = normRect(0.320f, 0.088f, 0.220f, 0.145f);
-    // Centered on the dark metallic plate to the right of the light-grey badge plate
-    presetPanelRect = normRect(0.585f, 0.085f, 0.205f, 0.140f);
+    // Centered on the dark metallic plate between the light-grey badge plate and PWR switch
+    presetPanelRect = normRect(0.556f, 0.085f, 0.264f, 0.145f);
     if (!toggles.empty())
         toggles[0].bounds = normRect(0.835f, 0.100f, 0.088f, 0.115f);
 
-    const int comboH = juce::roundToInt(24.0f * uiScale);
-    const int btnH   = juce::roundToInt(24.0f * uiScale);
-    const int gapY   = juce::roundToInt(8.0f * uiScale);
-    const int gapBtn = juce::roundToInt(6.0f * uiScale);
-    const int totalH = comboH + gapY + btnH;
-    const int startY = presetPanelRect.getCentreY() - totalH / 2 + juce::roundToInt(4.0f * uiScale);
+    const int comboH = juce::roundToInt(23.0f * uiScale);
+    const int btnDiam = juce::roundToInt(28.0f * uiScale);
+    const int gapY   = juce::roundToInt(6.0f * uiScale);
+    const int totalH = comboH + gapY + btnDiam;
+    const int startY = presetPanelRect.getCentreY() - totalH / 2 + juce::roundToInt(5.0f * uiScale);
 
-    presetBox.setBounds(presetPanelRect.getX() + 6, startY, presetPanelRect.getWidth() - 12, comboH);
+    const int boxW = juce::jmin(presetPanelRect.getWidth() - 16, juce::roundToInt(210.0f * uiScale));
+    const int boxX = presetPanelRect.getCentreX() - boxW / 2;
+    presetBox.setBounds(boxX, startY, boxW, comboH);
 
-    const int btnW = (presetBox.getWidth() - gapBtn * 2) / 3;
     const int btnY = presetBox.getBottom() + gapY;
-    applyPresetButton.setBounds(presetBox.getX(), btnY, btnW, btnH);
-    savePresetButton.setBounds(applyPresetButton.getRight() + gapBtn, btnY, btnW, btnH);
-    deletePresetButton.setBounds(savePresetButton.getRight() + gapBtn, btnY,
-                                 presetBox.getRight() - (savePresetButton.getRight() + gapBtn), btnH);
+    const int spanW = juce::jmax(btnDiam * 3, boxW);
+    const int spanLeft = presetPanelRect.getCentreX() - spanW / 2;
+    const int stepX = (spanW - btnDiam) / 2;
+    applyPresetButton.setBounds(spanLeft, btnY, btnDiam, btnDiam);
+    savePresetButton.setBounds(spanLeft + stepX, btnY, btnDiam, btnDiam);
+    deletePresetButton.setBounds(spanLeft + stepX * 2, btnY, btnDiam, btnDiam);
 
     // Strip bar inner controls (choices + CHAOS + CAB IR)
     auto stripInner = stripBarRect.reduced(juce::roundToInt(10.0f * uiScale),
@@ -2253,6 +2396,29 @@ void Roots96AudioProcessorEditor::resized() {
                               ? juce::jmax(1, stripInner.getRight() - x)
                               : colW;
             choices[i].bounds = juce::Rectangle<int>(x, stripInner.getY(), w, stripInner.getHeight());
+        }
+
+        // Evenly space the three dynamic toggles (WAH, OCT, PITCH) inside their unified cavity
+        std::vector<size_t> dynIndices;
+        for (size_t i = 0; i < choices.size(); ++i) {
+            if (choices[i].paramId == "wah_en"
+                || choices[i].paramId == "oct_en"
+                || choices[i].paramId == "ps_en") {
+                dynIndices.push_back(i);
+            }
+        }
+        if (dynIndices.size() == 3) {
+            const auto firstBox = choices[dynIndices[0]].bounds;
+            const auto lastBox  = choices[dynIndices[2]].bounds;
+            const int spanX = firstBox.getX();
+            const int spanW = juce::jmax(3, lastBox.getRight() - spanX);
+            const int slotW = spanW / 3;
+            for (int k = 0; k < 3; ++k) {
+                const int sx = spanX + k * slotW;
+                const int sw = (k == 2) ? (spanX + spanW - sx) : slotW;
+                choices[dynIndices[static_cast<size_t>(k)]].bounds =
+                    juce::Rectangle<int>(sx, firstBox.getY(), sw, firstBox.getHeight());
+            }
         }
     }
 
