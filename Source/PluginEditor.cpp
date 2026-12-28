@@ -2070,7 +2070,7 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         if ((irActive && k.bounds.intersects(irDrawerRect))
             || (chaosActive && k.bounds.intersects(chaosDrawerRect)))
             continue;
-        const auto lbl = k.bounds.withY(k.bounds.getY() - 18).withHeight(14);
+        const auto lbl = k.bounds.withY(k.bounds.getY() - 20).withHeight(14);
         g.setColour(juce::Colour(0xffe6dfd0));
         g.drawFittedText(k.label, lbl, juce::Justification::centred, 1);
     }
@@ -2161,7 +2161,10 @@ void Roots96AudioProcessorEditor::resized() {
         if (n <= 0)
             return;
 
-        const auto rowRect = sec.reduced(12, 0).withTrimmedTop(36).withTrimmedBottom(6);
+        // Keep the full knob silhouette inside the inset metal face. The chassis
+        // has a visible screw/frame margin at both ends; a narrow 12 px inset
+        // let the first and last knobs hang over that frame.
+        const auto rowRect = sec.reduced(72, 0).withTrimmedTop(36).withTrimmedBottom(6);
         const int cellW = rowRect.getWidth() / n;
 
         for (int i = 0; i < n; ++i) {
