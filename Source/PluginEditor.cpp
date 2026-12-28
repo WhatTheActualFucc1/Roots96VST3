@@ -2098,23 +2098,7 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             g.drawRect(stripBarRect.toFloat(), 1.0f);
         }
 
-        // Subtle dark recess behind WAH/OCT/PITCH without opaque patch edges
-        juce::Rectangle<float> dynGroupUnion;
-        for (const auto& c : choices) {
-            if (c.combo == nullptr)
-                continue;
-            if (c.paramId == "wah_en" || c.paramId == "oct_en" || c.paramId == "ps_en") {
-                const auto cf = c.bounds.toFloat();
-                dynGroupUnion = dynGroupUnion.isEmpty() ? cf : dynGroupUnion.getUnion(cf);
-            }
-        }
-        if (!dynGroupUnion.isEmpty()) {
-            const auto mergedBox = dynGroupUnion.expanded(4.0f * uiScale, 2.0f * uiScale);
-            g.setColour(juce::Colour(0x55060709));
-            g.fillRoundedRectangle(mergedBox, 3.0f * uiScale);
-            g.setColour(juce::Colour(0x28ffffff));
-            g.drawRoundedRectangle(mergedBox.reduced(0.5f), 3.0f * uiScale, 0.8f);
-        }
+
 
         auto drawCenteredEffectToggle = [&](const juce::Rectangle<float>& r,
                                             const juce::String& label,
@@ -2276,9 +2260,15 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                 g.fillEllipse(circle.reduced(2.0f));
             }
             drawInnerButtonRing(circle, side, powerOn && isLit, ledAccent);
+
+            const auto lblRect = juce::Rectangle<int>(
+                rect.getCentreX() - juce::roundToInt(28.0f * uiScale),
+                rect.getBottom() + 1,
+                juce::roundToInt(56.0f * uiScale),
+                juce::roundToInt(10.0f * uiScale));
             g.setColour(powerOn ? juce::Colour(0xfffff6e5) : juce::Colour(0xffa8adb5));
-            g.setFont(Roots96Ui::makePanelFont(7.8f * uiScale, true));
-            g.drawFittedText(label, rect.reduced(4, 2), juce::Justification::centred, 1);
+            g.setFont(Roots96Ui::makePanelFont(7.2f * uiScale, true));
+            g.drawFittedText(label, lblRect, juce::Justification::centred, 1);
         };
 
         drawStripSpriteBtn(chaosButtonRect, getChoiceIndex("chaos_en", 0) > 0 ? "CHAOS ON" : "CHAOS", powerOn);
@@ -2361,10 +2351,10 @@ void Roots96AudioProcessorEditor::resized() {
     const float uiScale = juce::jlimit(0.65f, 1.6f, static_cast<float>(chassisBounds.getWidth()) / 1360.0f);
 
     // 4 main horizontal rack units matching the chassis render inside the rack ears
-    headBannerRect      = normRect(0.068f, 0.045f, 0.864f, 0.235f);
-    stripBarRect        = normRect(0.068f, 0.300f, 0.864f, 0.095f);
-    preampSectionRect   = normRect(0.068f, 0.415f, 0.864f, 0.265f);
-    dynamicsSectionRect = normRect(0.068f, 0.700f, 0.864f, 0.265f);
+    headBannerRect      = normRect(0.068f, 0.042f, 0.864f, 0.292f);
+    stripBarRect        = normRect(0.072f, 0.356f, 0.856f, 0.088f);
+    preampSectionRect   = normRect(0.068f, 0.446f, 0.864f, 0.248f);
+    dynamicsSectionRect = normRect(0.068f, 0.702f, 0.864f, 0.256f);
 
     // Head banner inner elements (centered on the chassis plates)
     headBadgeRect   = normRect(0.352f, 0.088f, 0.190f, 0.145f);
@@ -2391,49 +2381,75 @@ void Roots96AudioProcessorEditor::resized() {
     savePresetButton.setBounds(btnLeft + stepX, btnY, btnDiam, btnDiam);
     deletePresetButton.setBounds(btnLeft + stepX * 2, btnY, btnDiam, btnDiam);
 
-    // Strip bar inner controls (choices + CHAOS + CAB IR) with balanced rack spacing
-    auto stripInner = stripBarRect.reduced(juce::roundToInt(16.0f * uiScale),
-                                           juce::roundToInt(6.0f * uiScale));
-    const int sideBtnW = juce::roundToInt(74.0f * uiScale);
-    const int sideGap = juce::roundToInt(10.0f * uiScale);
-    irButtonRect = stripInner.removeFromRight(sideBtnW);
-    stripInner.removeFromRight(sideGap);
-    chaosButtonRect = stripInner.removeFromRight(sideBtnW);
-    stripInner.removeFromRight(juce::roundToInt(14.0f * uiScale));
+    // Strip bar inner controls aligned horizontally & vertically with the chassis reference
+    auto stripInner = stripBarRect.reduced(juce::roundToInt(8.0f * uiScale),
+                                           juce::roundToInt(3.0f * uiScale));
+
+    // Right-side circular buttons (CHAOS + CAB IR) positioned on their chassis mounts
+    const int rightBtnDiam = juce::jlimit(24,
+                                          juce::jmax(24, stripInner.getHeight() - juce::roundToInt(4.0f * uiScale)),
+                                          juce::roundToInt(34.0f * uiScale));
+    const int rightBtnY = stripInner.getCentreY() - rightBtnDiam / 2;
+    const int cabIrX = stripInner.getRight() - rightBtnDiam - juce::roundToInt(10.0f * uiScale);
+    const int chaosX = cabIrX - rightBtnDiam - juce::roundToInt(18.0f * uiScale);
+
+    irButtonRect    = juce::Rectangle<int>(cabIrX, rightBtnY, rightBtnDiam, rightBtnDiam);
+    chaosButtonRect = juce::Rectangle<int>(chaosX, rightBtnY, rightBtnDiam, rightBtnDiam);
+
+    // Left area before CHAOS button: left controls (CHANNEL..ATK) + 3 toggles (WAH, OCT, PITCH)
+    const int leftAreaRight = chaosX - juce::roundToInt(14.0f * uiScale);
+    const int leftAreaX = stripInner.getX() + juce::roundToInt(4.0f * uiScale);
+    const int leftAreaW = juce::jmax(1, leftAreaRight - leftAreaX);
 
     if (!choices.empty()) {
-        const int choiceGap = juce::roundToInt(10.0f * uiScale);
-        const int count = static_cast<int>(choices.size());
-        const int totalGaps = choiceGap * juce::jmax(0, count - 1);
-        const int colW = juce::jmax(1, (stripInner.getWidth() - totalGaps) / count);
-        for (size_t i = 0; i < choices.size(); ++i) {
-            const int x = stripInner.getX() + static_cast<int>(i) * (colW + choiceGap);
-            const int w = (i + 1 == choices.size())
-                              ? juce::jmax(1, stripInner.getRight() - x)
-                              : colW;
-            choices[i].bounds = juce::Rectangle<int>(x, stripInner.getY(), w, stripInner.getHeight());
-        }
-
-        // Evenly space the three dynamic toggles (WAH, OCT, PITCH) inside their unified cavity
+        std::vector<size_t> leftIndices;
         std::vector<size_t> dynIndices;
         for (size_t i = 0; i < choices.size(); ++i) {
             if (choices[i].paramId == "wah_en"
                 || choices[i].paramId == "oct_en"
                 || choices[i].paramId == "ps_en") {
                 dynIndices.push_back(i);
+            } else {
+                leftIndices.push_back(i);
             }
         }
-        if (dynIndices.size() == 3) {
-            const auto firstBox = choices[dynIndices[0]].bounds;
-            const auto lastBox  = choices[dynIndices[2]].bounds;
-            const int spanX = firstBox.getX();
-            const int dynSpanW = juce::jmax(3, lastBox.getRight() - spanX);
-            const int slotW = dynSpanW / 3;
-            for (int k = 0; k < 3; ++k) {
-                const int sx = spanX + k * slotW;
-                const int sw = (k == 2) ? (spanX + dynSpanW - sx) : slotW;
+
+        const int dynCount = static_cast<int>(dynIndices.size());
+        const int leftCount = static_cast<int>(leftIndices.size());
+
+        // Allocate ~36% of leftAreaW to the 3 toggle switches and ~64% to CHANNEL/BOOST/BOOST MODE/ATK
+        const int dynTotalW = (dynCount > 0)
+            ? juce::roundToInt(static_cast<float>(leftAreaW) * 0.36f)
+            : 0;
+        const int groupGap = (leftCount > 0 && dynCount > 0)
+            ? juce::roundToInt(14.0f * uiScale)
+            : 0;
+        const int leftTotalW = juce::jmax(1, leftAreaW - dynTotalW - groupGap);
+
+        if (leftCount > 0) {
+            const int leftGap = juce::roundToInt(6.0f * uiScale);
+            const int colW = juce::jmax(1, (leftTotalW - leftGap * (leftCount - 1)) / leftCount);
+            for (int i = 0; i < leftCount; ++i) {
+                const int x = leftAreaX + i * (colW + leftGap);
+                const int w = (i + 1 == leftCount)
+                    ? juce::jmax(1, (leftAreaX + leftTotalW) - x)
+                    : colW;
+                choices[leftIndices[static_cast<size_t>(i)]].bounds =
+                    juce::Rectangle<int>(x, stripInner.getY(), w, stripInner.getHeight());
+            }
+        }
+
+        if (dynCount > 0) {
+            const int dynStartX = leftAreaX + leftTotalW + groupGap;
+            const int dynGap = juce::roundToInt(6.0f * uiScale);
+            const int slotW = juce::jmax(1, (dynTotalW - dynGap * (dynCount - 1)) / dynCount);
+            for (int k = 0; k < dynCount; ++k) {
+                const int sx = dynStartX + k * (slotW + dynGap);
+                const int sw = (k + 1 == dynCount)
+                    ? juce::jmax(1, (dynStartX + dynTotalW) - sx)
+                    : slotW;
                 choices[dynIndices[static_cast<size_t>(k)]].bounds =
-                    juce::Rectangle<int>(sx, firstBox.getY(), sw, firstBox.getHeight());
+                    juce::Rectangle<int>(sx, stripInner.getY(), sw, stripInner.getHeight());
             }
         }
     }
