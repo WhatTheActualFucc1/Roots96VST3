@@ -1844,9 +1844,22 @@ void Roots96AudioProcessorEditor::paintChaosDrawer(juce::Graphics& g, juce::Colo
 void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     // Gemini chassis is the unified metal backplate; all interactive controls remain JUCE-drawn above it.
     if (geminiChassisSprite.isValid()) {
-        g.drawImageWithin(geminiChassisSprite, getLocalBounds().getX(), getLocalBounds().getY(),
-                          getLocalBounds().getWidth(), getLocalBounds().getHeight(),
-                          juce::RectanglePlacement::centred);
+        // Match the exact centred aspect-fit rectangle used by resized().
+        auto chassisBounds = getLocalBounds();
+        if (geminiChassisSprite.getHeight() > 0) {
+            const float chassisAspect = static_cast<float>(geminiChassisSprite.getWidth())
+                                      / static_cast<float>(geminiChassisSprite.getHeight());
+            const float editorAspect = static_cast<float>(chassisBounds.getWidth())
+                                     / static_cast<float>(juce::jmax(1, chassisBounds.getHeight()));
+            if (editorAspect > chassisAspect) {
+                const int fittedWidth = juce::roundToInt(static_cast<float>(chassisBounds.getHeight()) * chassisAspect);
+                chassisBounds = chassisBounds.withSizeKeepingCentre(fittedWidth, chassisBounds.getHeight());
+            } else {
+                const int fittedHeight = juce::roundToInt(static_cast<float>(chassisBounds.getWidth()) / chassisAspect);
+                chassisBounds = chassisBounds.withSizeKeepingCentre(chassisBounds.getWidth(), fittedHeight);
+            }
+        }
+        g.drawImage(geminiChassisSprite, chassisBounds.toFloat(), juce::RectanglePlacement::stretchToFit);
     } else if (backgroundSprite.isValid()) {
         g.drawImageWithin(backgroundSprite, getLocalBounds().getX(), getLocalBounds().getY(),
                           getLocalBounds().getWidth(), getLocalBounds().getHeight(),
@@ -2085,7 +2098,25 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
 }
 
 void Roots96AudioProcessorEditor::resized() {
-    auto area = getLocalBounds().reduced(14);
+    // Keep the complete UI in the same aspect-preserving rectangle as the chassis.
+    // Previously paint() letterboxed the 1536x878 chassis with centred placement,
+    // while resized() laid controls out across the full host window. At wide/narrow
+    // host sizes this made controls drift into the black side bars.
+    auto area = getLocalBounds();
+    if (geminiChassisSprite.isValid() && geminiChassisSprite.getHeight() > 0) {
+        const float chassisAspect = static_cast<float>(geminiChassisSprite.getWidth())
+                                  / static_cast<float>(geminiChassisSprite.getHeight());
+        const float editorAspect = static_cast<float>(area.getWidth())
+                                 / static_cast<float>(juce::jmax(1, area.getHeight()));
+        if (editorAspect > chassisAspect) {
+            const int fittedWidth = juce::roundToInt(static_cast<float>(area.getHeight()) * chassisAspect);
+            area = area.withSizeKeepingCentre(fittedWidth, area.getHeight());
+        } else {
+            const int fittedHeight = juce::roundToInt(static_cast<float>(area.getWidth()) / chassisAspect);
+            area = area.withSizeKeepingCentre(area.getWidth(), fittedHeight);
+        }
+    }
+    area = area.reduced(14);
 
     const int bannerH = juce::jlimit(148, 224, area.getHeight() / 3);
     headBannerRect = area.removeFromTop(bannerH);
