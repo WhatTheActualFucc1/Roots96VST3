@@ -1460,11 +1460,12 @@ void Roots96AudioProcessorEditor::drawToggleSwitch(juce::Graphics& g,
     g.setColour(isOn ? juce::Colour(0x55ffffff) : juce::Colour(0x24ffffff));
     g.drawRoundedRectangle(bounds.reduced(0.6f), 2.0f, 1.0f);
 
-    const float swW = 18.0f;
-    const float swH = juce::jmin(34.0f, bounds.getHeight() - 10.0f);
-    const juce::Rectangle<float> swRect(bounds.getX() + 6.0f,
-                                        bounds.getCentreY() - swH * 0.5f,
-                                        swW, swH);
+    // Give the Gemini toggle artwork a square destination so its circular
+    // mounting plate is not squeezed into a narrow rectangle.
+    const float swSize = juce::jmin(34.0f, juce::jmax(24.0f, bounds.getHeight() - 8.0f));
+    const juce::Rectangle<float> swRect(bounds.getX() + 7.0f,
+                                        bounds.getCentreY() - swSize * 0.5f,
+                                        swSize, swSize);
 
     const int toggleVariant = isOn ? 0 : 3;
     if (geminiToggleSprites[static_cast<size_t>(toggleVariant)].isValid()) {
@@ -1475,16 +1476,17 @@ void Roots96AudioProcessorEditor::drawToggleSwitch(juce::Graphics& g,
         g.fillRoundedRectangle(swRect, 2.5f);
         g.setColour(juce::Colour(0x36ffffff));
         g.drawRoundedRectangle(swRect.reduced(0.5f), 2.5f, 0.8f);
-        const float leverH = swH * 0.44f;
+        const float leverH = swSize * 0.44f;
         const float leverY = isOn ? (swRect.getY() + 2.0f) : (swRect.getBottom() - leverH - 2.0f);
-        const juce::Rectangle<float> lever(swRect.getX() + 2.5f, leverY, swW - 5.0f, leverH);
+        const juce::Rectangle<float> lever(swRect.getX() + 2.5f, leverY, swSize - 5.0f, leverH);
         g.setColour(isOn ? juce::Colour(0xffe6dfd0) : juce::Colour(0xff6b707a));
         g.fillRoundedRectangle(lever, 1.8f);
     }
 
-    const juce::Rectangle<float> led(swRect.getRight() + 6.0f,
-                                     bounds.getCentreY() - 6.0f,
-                                     12.0f, 12.0f);
+    const float ledSize = 10.0f;
+    const juce::Rectangle<float> led(swRect.getRight() + 4.0f,
+                                     bounds.getCentreY() - ledSize * 0.5f,
+                                     ledSize, ledSize);
     int ledIndex = 0;
     if (ledColour.getBlue() > ledColour.getRed() + 25) ledIndex = 4;
     else if (ledColour.getRed() > 180 && ledColour.getGreen() < 130) ledIndex = 2;
@@ -1502,24 +1504,24 @@ void Roots96AudioProcessorEditor::drawToggleSwitch(juce::Graphics& g,
         }
     }
 
-    const float textX = led.getRight() + 7.0f;
-    const float textW = juce::jmax(10.0f, bounds.getRight() - textX - 4.0f);
+    const float textX = led.getRight() + 5.0f;
+    const float textW = juce::jmax(8.0f, bounds.getRight() - textX - 4.0f);
     const juce::Rectangle<int> labelRect(juce::roundToInt(textX),
-                                         juce::roundToInt(bounds.getY() + 3.0f),
+                                         juce::roundToInt(bounds.getY() + 2.0f),
                                          juce::roundToInt(textW),
-                                         juce::roundToInt(bounds.getHeight() * 0.48f));
+                                         juce::roundToInt(bounds.getHeight() * 0.46f));
     const juce::Rectangle<int> stateRect(juce::roundToInt(textX),
-                                         juce::roundToInt(bounds.getCentreY() - 1.0f),
+                                         juce::roundToInt(bounds.getCentreY()),
                                          juce::roundToInt(textW),
-                                         juce::roundToInt(bounds.getHeight() * 0.42f));
+                                         juce::roundToInt(bounds.getHeight() * 0.38f));
 
     g.setColour(isOn ? juce::Colour(0xfffff6e5) : juce::Colour(0xffd6cec0));
     g.setFont(Roots96Ui::makePanelFont(9.5f, true));
-    g.drawFittedText(label, labelRect, juce::Justification::centredLeft, 1);
+    g.drawFittedText(label, labelRect, juce::Justification::centred, 1);
 
     g.setColour(isOn ? ledColour : juce::Colour(0xff7f8590));
     g.setFont(Roots96Ui::makePanelFont(8.0f, true));
-    g.drawFittedText(isOn ? "ON" : "OFF", stateRect, juce::Justification::centredLeft, 1);
+    g.drawFittedText(isOn ? "ON" : "OFF", stateRect, juce::Justification::centred, 1);
 }
 
 void Roots96AudioProcessorEditor::drawVentSlots(juce::Graphics& g,
@@ -2163,14 +2165,19 @@ void Roots96AudioProcessorEditor::resized() {
     stripInner.removeFromLeft(8);
 
     if (!choices.empty()) {
-        const int colW = stripInner.getWidth() / static_cast<int>(choices.size());
+        // Use explicit gutters between cells. The previous minimum-width clamp
+        // could make the final cells spill outside the chassis at compact sizes.
+        constexpr int choiceGap = 8;
+        const int count = static_cast<int>(choices.size());
+        const int totalGaps = choiceGap * juce::jmax(0, count - 1);
+        const int colW = juce::jmax(1, (stripInner.getWidth() - totalGaps) / count);
         for (size_t i = 0; i < choices.size(); ++i) {
-            const auto r = juce::Rectangle<int>(
-                stripInner.getX() + static_cast<int>(i) * colW + 3,
-                stripInner.getY(),
-                juce::jmax(84, colW - 6),
-                stripInner.getHeight());
-            choices[i].bounds = r;
+            const int x = stripInner.getX() + static_cast<int>(i) * (colW + choiceGap);
+            const int w = (i + 1 == choices.size())
+                              ? juce::jmax(1, stripInner.getRight() - x)
+                              : colW;
+            choices[i].bounds = juce::Rectangle<int>(x, stripInner.getY(), w,
+                                                       stripInner.getHeight());
         }
     }
 
