@@ -115,24 +115,15 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawButtonBackground(
     juce::Graphics& g, juce::Button& button, const juce::Colour& backgroundColour,
     bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) {
     const auto r = button.getLocalBounds().toFloat();
-    if (buttonStrip.isValid()) {
-        const int frame = shouldDrawButtonAsDown ? 2 : (shouldDrawButtonAsHighlighted ? 1 : 0);
-        const auto img = Roots96Ui::extractStripFrame(buttonStrip, frame, 3);
-        if (img.isValid()) {
-            g.drawImage(img, r, juce::RectanglePlacement::stretchToFit);
-            g.setColour(juce::Colour(0x99000000));
-            g.fillRoundedRectangle(r, 3.0f);
-            g.setColour(juce::Colour(0x48ffffff));
-            g.drawRoundedRectangle(r.reduced(0.6f), 3.0f, 1.0f);
-            return;
-        }
-    }
-
-    const juce::Colour base = backgroundColour.isTransparent() ? juce::Colour(0xff1b1e26) : backgroundColour;
-    g.setColour(shouldDrawButtonAsDown ? base.brighter(0.18f) : base);
-    g.fillRoundedRectangle(r, 3.0f);
-    g.setColour(shouldDrawButtonAsHighlighted ? juce::Colour(0x78ffffff) : juce::Colour(0x30ffffff));
-    g.drawRoundedRectangle(r.reduced(0.6f), 3.0f, 1.0f);
+    const float radius = juce::jmin(r.getWidth(), r.getHeight()) * 0.5f;
+    const juce::Colour base = backgroundColour.isTransparent() ? juce::Colour(0xff25282d) : backgroundColour;
+    g.setColour(shouldDrawButtonAsDown ? base.brighter(0.22f) : base);
+    g.fillEllipse(r.reduced(1.0f));
+    g.setColour(juce::Colour(0xff777b80));
+    g.drawEllipse(r.reduced(1.0f), 1.2f);
+    g.setColour(shouldDrawButtonAsHighlighted ? juce::Colour(0x99ffffff) : juce::Colour(0x38ffffff));
+    g.drawEllipse(r.reduced(3.0f), 0.7f);
+    juce::ignoreUnused(radius, buttonStrip);
 }
 
 void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawButtonText(
@@ -888,6 +879,20 @@ void Roots96AudioProcessorEditor::timerCallback() {
                          : true;
 
     const bool thallOn = getChoiceIndex("thall_en", 0) > 0;
+    for (auto& choice : choices) {
+        if (choice.combo == nullptr)
+            continue;
+        if (choice.paramId == "channel") {
+            const int desired = thallOn ? 2 : getChoiceIndex("channel", 0);
+            if (choice.combo->getSelectedItemIndex() != desired)
+                choice.combo->setSelectedItemIndex(desired, juce::dontSendNotification);
+        } else if (choice.paramId == "boost_char") {
+            const int desired = getChoiceIndex("boost_fuzz", 0) > 0
+                                  ? 4 : getChoiceIndex("boost_char", 3);
+            if (choice.combo->getSelectedItemIndex() != desired)
+                choice.combo->setSelectedItemIndex(desired, juce::dontSendNotification);
+        }
+    }
     bool needsRepaint = false;
     if (chIdx != lastChannelIndex || pwr != lastPowerState || thallOn != lastThallState) {
         lastChannelIndex = chIdx;
@@ -1055,13 +1060,43 @@ void Roots96AudioProcessorEditor::buildControls() {
         slot.label = label;
 
         slot.combo = std::make_unique<juce::ComboBox>();
+        const juce::String id(paramId);
+        const bool mergedChannel = id == "channel";
+        const bool mergedBoost = id == "boost_char";
         if (auto* param = dynamic_cast<juce::AudioParameterChoice*>(
                 audioProcessor.apvts.getParameter(paramId))) {
             slot.combo->addItemList(param->choices, 1);
+            if (mergedChannel)
+                slot.combo->addItem("THALL", 3);
+            if (mergedBoost)
+                slot.combo->addItem("FAT FUZZ", 5);
         }
         addChildComponent(*slot.combo);
-        slot.attachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
-            audioProcessor.apvts, paramId, *slot.combo);
+
+        if (mergedChannel) {
+            slot.combo->onChange = [this, combo = slot.combo.get()] {
+                const int selected = combo->getSelectedItemIndex();
+                setChoiceIndex("channel", selected == 2 ? 0 : juce::jlimit(0, 1, selected));
+                setChoiceIndex("thall_en", selected == 2 ? 1 : 0);
+            };
+            slot.combo->setSelectedItemIndex(
+                getChoiceIndex("thall_en", 0) > 0 ? 2 : getChoiceIndex("channel", 0),
+                juce::dontSendNotification);
+        } else if (mergedBoost) {
+            slot.combo->onChange = [this, combo = slot.combo.get()] {
+                const int selected = combo->getSelectedItemIndex();
+                const bool fuzz = selected == 4;
+                setChoiceIndex("boost_char", fuzz ? getChoiceIndex("boost_char", 3)
+                                                   : juce::jlimit(0, 3, selected));
+                setChoiceIndex("boost_fuzz", fuzz ? 1 : 0);
+            };
+            slot.combo->setSelectedItemIndex(
+                getChoiceIndex("boost_fuzz", 0) > 0 ? 4 : getChoiceIndex("boost_char", 3),
+                juce::dontSendNotification);
+        } else {
+            slot.attachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
+                audioProcessor.apvts, paramId, *slot.combo);
+        }
 
         choices.push_back(std::move(slot));
     };
@@ -1098,11 +1133,9 @@ void Roots96AudioProcessorEditor::buildControls() {
     addKnob("ps_sens", "PS SENS");
     addKnob("ps_depth", "PS DEPTH");
 
-    addChoice("channel", "CHAN");
-    addChoice("thall_en", "THALL");
+    addChoice("channel", "CHANNEL");
     addChoice("boost_en", "BOOST");
-    addChoice("boost_fuzz", "FAT FUZZ");
-    addChoice("boost_char", "CHAR");
+    addChoice("boost_char", "BOOST MODE");
     addChoice("atk_step", "ATK");
     addChoice("wah_en", "WAH");
     addChoice("oct_en", "OCT");
@@ -1421,13 +1454,15 @@ void Roots96AudioProcessorEditor::mouseDown(const juce::MouseEvent& event) {
                                        safeThis->choices[cIdx].combo->setSelectedItemIndex(
                                            idx, juce::sendNotificationSync);
                                    }
-                                   safeThis->setChoiceIndex(paramId.toRawUTF8(), idx);
+                                   if (paramId != "channel" && paramId != "boost_char")
+                                       safeThis->setChoiceIndex(paramId.toRawUTF8(), idx);
                                    safeThis->repaint();
                                });
         } else if (isToggleEffectParam(paramId) && numItems == 2) {
             const int nextIdx = slot.combo->getSelectedItemIndex() == 0 ? 1 : 0;
             slot.combo->setSelectedItemIndex(nextIdx, juce::sendNotificationSync);
-            setChoiceIndex(paramId.toRawUTF8(), nextIdx);
+            if (paramId != "channel" && paramId != "boost_char")
+                setChoiceIndex(paramId.toRawUTF8(), nextIdx);
             repaint();
         } else {
             const int nextIdx = (slot.combo->getSelectedItemIndex() + 1) % numItems;
@@ -1899,7 +1934,9 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         return {};
     }();
     const juce::Colour boostLedColour = powerOn
-                                          ? getBoostCharColour(boostCharText, ledAccent)
+                                          ? (getChoiceIndex("boost_fuzz", 0) > 0
+                                                ? juce::Colour(0xffe07b35)
+                                                : getBoostCharColour(boostCharText, ledAccent))
                                           : juce::Colour(0xff6b707a);
 
     const bool irActive = irDrawerProgress > 0.02f;
@@ -2155,13 +2192,14 @@ void Roots96AudioProcessorEditor::resized() {
     const int presetY = headBannerRect.getCentreY() - presetH / 2;
     presetPanelRect = juce::Rectangle<int>(presetX, presetY, presetW, presetH);
 
-    const int btnW = 48;
-    const int gapBtn = 4;
-    const int comboW = juce::jmax(90, presetW - 16 - (btnW + gapBtn) * 3);
-    presetBox.setBounds(presetX + 8, presetY + 22, comboW, 26);
-    applyPresetButton.setBounds(presetBox.getRight() + gapBtn, presetY + 22, btnW, 26);
-    savePresetButton.setBounds(applyPresetButton.getRight() + gapBtn, presetY + 22, btnW, 26);
-    deletePresetButton.setBounds(savePresetButton.getRight() + gapBtn, presetY + 22, btnW, 26);
+    const int buttonSize = 34;
+    const int gapBtn = 7;
+    const int comboW = juce::jmax(100, presetW - 18 - (buttonSize + gapBtn) * 3);
+    const int controlsY = presetY + (presetH - buttonSize) / 2;
+    presetBox.setBounds(presetX + 8, controlsY + 4, comboW, 26);
+    applyPresetButton.setBounds(presetBox.getRight() + gapBtn, controlsY, buttonSize, buttonSize);
+    savePresetButton.setBounds(applyPresetButton.getRight() + gapBtn, controlsY, buttonSize, buttonSize);
+    deletePresetButton.setBounds(savePresetButton.getRight() + gapBtn, controlsY, buttonSize, buttonSize);
 
     const int maxBadgeW = juce::jmax(220, (presetX - 16) - (headBannerRect.getX() + 46));
     const int badgeW = juce::jmin(520, maxBadgeW, juce::roundToInt(headBannerRect.getWidth() * 0.52f));
@@ -2174,8 +2212,8 @@ void Roots96AudioProcessorEditor::resized() {
 
     area.removeFromTop(6);
 
-    stripBarRect = area.removeFromTop(66);
-    auto stripInner = stripBarRect.reduced(12, 8);
+    stripBarRect = area.removeFromTop(72);
+    auto stripInner = stripBarRect.reduced(12, 7);
 
     chaosButtonRect = stripInner.removeFromLeft(86);
     stripInner.removeFromLeft(8);
@@ -2193,7 +2231,7 @@ void Roots96AudioProcessorEditor::resized() {
     if (!choices.empty()) {
         // Use explicit gutters between cells. The previous minimum-width clamp
         // could make the final cells spill outside the chassis at compact sizes.
-        constexpr int choiceGap = 8;
+        constexpr int choiceGap = 10;
         const int count = static_cast<int>(choices.size());
         const int totalGaps = choiceGap * juce::jmax(0, count - 1);
         const int colW = juce::jmax(1, (stripInner.getWidth() - totalGaps) / count);
