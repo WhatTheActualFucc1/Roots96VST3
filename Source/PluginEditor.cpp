@@ -2089,9 +2089,7 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     }
 
     if (!stripBarRect.isEmpty()) {
-        if (sharedControlStripSprite().isValid()) {
-            g.drawImage(sharedControlStripSprite(), stripBarRect.toFloat(), juce::RectanglePlacement::stretchToFit);
-        } else if (!overChassis) {
+        if (!overChassis) {
             g.setColour(juce::Colour(0xf80b0c0f));
             g.fillRect(stripBarRect);
             g.setColour(juce::Colour(0x24ffffff));
@@ -2352,7 +2350,7 @@ void Roots96AudioProcessorEditor::resized() {
 
     // 4 main horizontal rack units matching the chassis render inside the rack ears
     headBannerRect      = normRect(0.068f, 0.042f, 0.864f, 0.292f);
-    stripBarRect        = normRect(0.068f, 0.342f, 0.864f, 0.096f);
+    stripBarRect        = normRect(0.068f, 0.334f, 0.864f, 0.112f);
     preampSectionRect   = normRect(0.068f, 0.446f, 0.864f, 0.248f);
     dynamicsSectionRect = normRect(0.068f, 0.702f, 0.864f, 0.256f);
 
