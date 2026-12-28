@@ -1593,6 +1593,42 @@ void Roots96AudioProcessorEditor::layoutDrawers() {
     irDrawerRect = juce::Rectangle<int>(getWidth() - irVisibleW, 0, drawerW, getHeight());
     chaosDrawerRect = juce::Rectangle<int>(chaosVisibleW - drawerW, 0, drawerW, getHeight());
 
+    auto drawInnerButtonRing = [&](const juce::Rectangle<float>& circle,
+                                   float diam,
+                                   bool active,
+                                   juce::Colour ringCol) {
+        if (!powerOn || !active)
+            return;
+
+        const float outerR = diam * 0.385f;
+        const float innerR = diam * 0.285f;
+        juce::Path ringPath;
+        ringPath.addEllipse(circle.getCentreX() - outerR, circle.getCentreY() - outerR,
+                              outerR * 2.0f, outerR * 2.0f);
+        ringPath.addEllipse(circle.getCentreX() - innerR, circle.getCentreY() - innerR,
+                              innerR * 2.0f, innerR * 2.0f);
+        ringPath.setUsingNonZeroWinding(false);
+
+        juce::Graphics::ScopedSaveState clipState(g);
+        g.reduceClipRegion(circle.reduced(diam * 0.07f).toNearestInt());
+
+        // Inner soft glow along the ring
+        g.setColour(ringCol.withAlpha(0.32f));
+        g.fillEllipse(circle.getCentreX() - outerR * 1.12f,
+                      circle.getCentreY() - outerR * 1.12f,
+                      outerR * 2.24f, outerR * 2.24f);
+
+        // Bright saturated ring body
+        g.setColour(ringCol.withAlpha(1.0f));
+        g.fillPath(ringPath);
+
+        // Crisp hot highlight core on the ring
+        g.setColour(ringCol.brighter(0.65f).withAlpha(0.92f));
+        g.drawEllipse(circle.getCentreX() - (outerR + innerR) * 0.5f,
+                      circle.getCentreY() - (outerR + innerR) * 0.5f,
+                      (outerR + innerR), (outerR + innerR), 1.4f);
+    };
+
     const bool irActive = irDrawerProgress > 0.02f;
     const bool chaosActive = chaosDrawerProgress > 0.02f;
     const bool irShowControls = irDrawerProgress > 0.35f;
@@ -2001,42 +2037,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                              innerFrame.withTrimmedTop(16.0f * uiScale).toNearestInt(),
                              juce::Justification::centred, 1);
         }
-
-    auto drawInnerButtonRing = [&](const juce::Rectangle<float>& circle,
-                                   float diam,
-                                   bool active,
-                                   juce::Colour ringCol) {
-        if (!powerOn || !active)
-            return;
-
-        const float outerR = diam * 0.385f;
-        const float innerR = diam * 0.285f;
-        juce::Path ringPath;
-        ringPath.addEllipse(circle.getCentreX() - outerR, circle.getCentreY() - outerR,
-                              outerR * 2.0f, outerR * 2.0f);
-        ringPath.addEllipse(circle.getCentreX() - innerR, circle.getCentreY() - innerR,
-                              innerR * 2.0f, innerR * 2.0f);
-        ringPath.setUsingNonZeroWinding(false);
-
-        juce::Graphics::ScopedSaveState clipState(g);
-        g.reduceClipRegion(circle.reduced(diam * 0.07f).toNearestInt());
-
-        // Inner soft glow along the ring
-        g.setColour(ringCol.withAlpha(0.32f));
-        g.fillEllipse(circle.getCentreX() - outerR * 1.12f,
-                      circle.getCentreY() - outerR * 1.12f,
-                      outerR * 2.24f, outerR * 2.24f);
-
-        // Bright saturated ring body
-        g.setColour(ringCol.withAlpha(1.0f));
-        g.fillPath(ringPath);
-
-        // Crisp hot highlight core on the ring
-        g.setColour(ringCol.brighter(0.65f).withAlpha(0.92f));
-        g.drawEllipse(circle.getCentreX() - (outerR + innerR) * 0.5f,
-                      circle.getCentreY() - (outerR + innerR) * 0.5f,
-                      (outerR + innerR), (outerR + innerR), 1.4f);
-    };
 
                 if (!presetPanelRect.isEmpty()
             && (!irActive || !presetPanelRect.intersects(irDrawerRect))
