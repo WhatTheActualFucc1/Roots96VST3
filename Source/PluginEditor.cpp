@@ -79,8 +79,7 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawRotarySlider(
 
     if (premiumKnob.isValid()) {
         // Draw the complete Gemini knob bitmap, then rotate the graphics context
-        // around the control centre. This avoids the previous transform-order
-        // ambiguity that could leave only a dark fragment visible.
+        // around the control centre.
         const float angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
         g.saveState();
         g.addTransform(juce::AffineTransform::rotation(angle,
@@ -104,8 +103,6 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawRotarySlider(
         }
     }
 
-    // Call the JUCE base implementation directly. Calling slider.getLookAndFeel()
-    // here can recurse back into this method when this LookAndFeel is assigned.
     juce::LookAndFeel_V4::drawRotarySlider(g, x, y, width, height, sliderPos,
                                            rotaryStartAngle, rotaryEndAngle, slider);
     juce::ignoreUnused(accentColour);
@@ -213,52 +210,42 @@ juce::String u8(const char* s) {
 }
 
 const std::array<Roots96AudioProcessorEditor::FactoryPreset, 8>& getFactoryPresets() {
-    // Album-inspired starting points, voiced for the ROOTS-96 controls.
-    // These are not claims of exact studio-chain recreation.
     static const std::array<Roots96AudioProcessorEditor::FactoryPreset, 8> presets {{
-        // Korn debut: loose, raw, bass-heavy and percussive; avoid modern tight gating.
         { "Korn — Korn (1994)", 1, 1, 0, 0, 0, 0, 0, 0, 0,
           6.0f, 8.7f, 4.6f, 8.3f, 8.0f, 4.8f, 5.8f, 6.2f, 2.8f, 6.8f, 3.4f, 5.2f,
           7.4f, 4.2f, 5.6f, 4.8f, 2.4f, 1.0f, 6.0f,
           5.8f, 5.0f, 4.6f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
 
-        // Follow the Leader: Triple Rectifier punch with a deliberately coarse Muff-like fuzz layer.
         { "Korn — Follow the Leader", 1, 0, 2, 1, 0, 0, 0, 0, 1,
           5.0f, 7.1f, 4.6f, 7.0f, 7.8f, 5.0f, 6.2f, 5.3f, 3.5f, 5.8f, 4.2f, 5.2f,
           7.0f, 3.8f, 5.7f, 5.0f, 3.0f, 2.0f, 3.2f,
           2.8f, 3.4f, 3.6f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
 
-        // Issues: modified Plexi character — focused mids, less sub-bass, organic sag.
         { "Korn — Issues", 1, 1, 0, 1, 0, 0, 0, 0, 0,
           5.8f, 8.2f, 5.2f, 7.8f, 6.8f, 5.8f, 6.0f, 7.2f, 4.0f, 6.2f, 4.0f, 5.2f,
           6.5f, 5.8f, 5.8f, 5.0f, 3.8f, 1.5f, 4.8f,
           4.8f, 4.8f, 4.8f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
 
-        // See You on the Other Side: sharper, more modern, angular and layered.
         { "Korn — See You on the Other Side", 1, 0, 3, 3, 0, 1, 0, 1, 1,
           5.0f, 7.4f, 4.5f, 7.2f, 6.9f, 6.4f, 7.0f, 6.1f, 6.2f, 4.8f, 5.8f, 5.2f,
           6.3f, 4.2f, 6.6f, 6.5f, 4.4f, 3.0f, 2.8f,
           0.0f, 0.0f, 0.0f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
 
-        // Around the Fur: thick, bass-forward, chewy low mids; not over-tight or over-gated.
         { "Deftones — Around the Fur", 1, 1, 0, 1, 0, 0, 0, 0, 0,
           5.0f, 7.2f, 4.8f, 7.2f, 8.2f, 5.8f, 5.8f, 6.2f, 3.8f, 5.6f, 4.5f, 5.3f,
           7.8f, 4.8f, 5.8f, 5.2f, 3.0f, 2.2f, 3.5f,
           4.0f, 4.6f, 4.8f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
 
-        // White Pony: dynamic Marshall/ADA-style core with a restrained fuzz layer for the huge noisy peaks.
         { "Deftones — White Pony", 1, 0, 2, 2, 0, 0, 0, 0, 1,
           5.0f, 6.4f, 5.6f, 6.6f, 6.6f, 6.1f, 5.8f, 6.0f, 4.8f, 4.6f, 6.2f, 5.6f,
           6.5f, 5.2f, 6.2f, 6.0f, 4.5f, 1.8f, 4.8f,
           2.4f, 3.0f, 5.2f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
 
-        // Significant Other: tight Rectifier-style low end, precise attack and punchy mids.
         { "Limp Bizkit — Significant Other", 1, 1, 3, 4, 0, 0, 0, 0, 0,
           5.0f, 7.4f, 4.4f, 7.6f, 7.2f, 6.4f, 6.7f, 5.8f, 7.2f, 4.0f, 5.2f, 5.5f,
           6.7f, 4.2f, 6.5f, 6.4f, 5.0f, 4.0f, 2.4f,
           5.6f, 5.2f, 5.8f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
 
-        // Chocolate Starfish: more aggressive and bright, but with room for the album's unusual clean textures.
         { "Limp Bizkit — Chocolate Starfish", 1, 1, 2, 3, 0, 0, 0, 0, 0,
           5.0f, 7.0f, 5.2f, 7.2f, 6.8f, 7.0f, 7.2f, 6.0f, 6.0f, 4.2f, 6.8f, 5.2f,
           6.5f, 4.6f, 7.2f, 7.0f, 4.5f, 3.0f, 3.2f,
@@ -363,8 +350,6 @@ Roots96AudioProcessorEditor::Roots96AudioProcessorEditor(Roots96AudioProcessor& 
         if (k.slider) k.slider->setVisible(false);
 
     setResizable(true, true);
-    // Match the 1536:878 chassis artwork aspect ratio so metal panels are not
-    // horizontally/vertically distorted in the default editor geometry.
     setResizeLimits(1024, 585, 2100, 1201);
     setSize(1360, 777);
 
@@ -990,9 +975,6 @@ void Roots96AudioProcessorEditor::loadSprites() {
         "button_steel_small_png", "button_steel_medium_png" }};
     for (size_t i = 0; i < buttonNames.size(); ++i) geminiButtonSprites[i] = loadFirstValidImage({ buttonNames[i] });
 
-    // Create the custom LookAndFeel whenever any usable control artwork exists.
-    // In particular, the Gemini premium knob must work even when the legacy
-    // vertical knob sprite strip is absent from the asset bundle.
     if (knobSprite.isValid() || toggleSprite.isValid() || premiumKnobSprite.isValid()) {
         spriteLookAndFeel = std::make_unique<SpriteLookAndFeel>(knobSprite, toggleSprite, premiumKnobSprite);
         spriteLookAndFeel->setAccentColour(juce::Colour(0xffd8ccb6));
@@ -1495,17 +1477,26 @@ void Roots96AudioProcessorEditor::drawToggleSwitch(juce::Graphics& g,
     g.setColour(isOn ? juce::Colour(0x55ffffff) : juce::Colour(0x24ffffff));
     g.drawRoundedRectangle(bounds.reduced(0.6f), 2.0f, 1.0f);
 
-    // Give the Gemini toggle artwork a square destination so its circular
-    // mounting plate is not squeezed into a narrow rectangle.
+    // Stage 4.1: Always use toggle_large_up.png (index 0) for both ON and OFF states.
+    // Rotate 180 degrees around the centre of swRect when OFF so geometry never shifts.
     const float swSize = juce::jmin(34.0f, juce::jmax(24.0f, bounds.getHeight() - 8.0f));
     const juce::Rectangle<float> swRect(bounds.getX() + 7.0f,
                                         bounds.getCentreY() - swSize * 0.5f,
                                         swSize, swSize);
 
-    const int toggleVariant = isOn ? 0 : 3;
-    if (geminiToggleSprites[static_cast<size_t>(toggleVariant)].isValid()) {
-        g.drawImage(geminiToggleSprites[static_cast<size_t>(toggleVariant)], swRect,
-                    juce::RectanglePlacement::centred);
+    const auto& largeToggle = geminiToggleSprites[0]; // toggle_large_up_png
+    if (largeToggle.isValid()) {
+        if (isOn) {
+            g.drawImage(largeToggle, swRect, juce::RectanglePlacement::centred);
+        } else {
+            g.saveState();
+            g.addTransform(juce::AffineTransform::rotation(
+                juce::MathConstants<float>::pi,
+                swRect.getCentreX(),
+                swRect.getCentreY()));
+            g.drawImage(largeToggle, swRect, juce::RectanglePlacement::centred);
+            g.restoreState();
+        }
     } else {
         g.setColour(juce::Colour(0xff08090c));
         g.fillRoundedRectangle(swRect, 2.5f);
@@ -1614,7 +1605,6 @@ void Roots96AudioProcessorEditor::layoutDrawers() {
         k.slider->setVisible(!overlapsIr && !overlapsChaos);
     }
 
-    // Правая шторка (IR)
     {
         const int pad = 14;
         const int innerX = irDrawerRect.getX() + pad;
@@ -1643,7 +1633,6 @@ void Roots96AudioProcessorEditor::layoutDrawers() {
         }
     }
 
-    // Левая шторка (CHAOS + TUNER)
     {
         const int pad = 14;
         const int innerX = chaosDrawerRect.getX() + pad;
@@ -1879,9 +1868,7 @@ void Roots96AudioProcessorEditor::paintChaosDrawer(juce::Graphics& g, juce::Colo
 }
 
 void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
-    // Gemini chassis is the unified metal backplate; all interactive controls remain JUCE-drawn above it.
     if (geminiChassisSprite.isValid()) {
-        // Match the exact centred aspect-fit rectangle used by resized().
         auto chassisBounds = getLocalBounds();
         if (geminiChassisSprite.getHeight() > 0) {
             const float chassisAspect = static_cast<float>(geminiChassisSprite.getWidth())
@@ -2082,8 +2069,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                 g.setColour(active ? juce::Colour(0x55ffffff) : juce::Colour(0x24ffffff));
                 g.drawRoundedRectangle(r.reduced(0.6f), 2.0f, 1.0f);
 
-                // State LED is a separate control element (not part of the text),
-                // so it remains legible at compact host editor sizes.
                 const float ledSize = juce::jlimit(9.0f, 13.0f, r.getHeight() * 0.30f);
                 const juce::Rectangle<float> ledRect(r.getX() + 5.0f,
                     r.getCentreY() - ledSize * 0.5f, ledSize, ledSize);
@@ -2148,7 +2133,12 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         if ((irActive && k.bounds.intersects(irDrawerRect))
             || (chaosActive && k.bounds.intersects(chaosDrawerRect)))
             continue;
-        const auto lbl = k.bounds.withY(k.bounds.getY() - 20).withHeight(14);
+        const int lblW = juce::jmax(k.bounds.getWidth() + 12, 44);
+        const auto lbl = juce::Rectangle<int>(
+            k.bounds.getCentreX() - lblW / 2,
+            k.bounds.getY() - 17,
+            lblW,
+            14);
         g.setColour(juce::Colour(0xffe6dfd0));
         g.drawFittedText(k.label, lbl, juce::Justification::centred, 1);
     }
@@ -2163,10 +2153,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
 }
 
 void Roots96AudioProcessorEditor::resized() {
-    // Keep the complete UI in the same aspect-preserving rectangle as the chassis.
-    // Previously paint() letterboxed the 1536x878 chassis with centred placement,
-    // while resized() laid controls out across the full host window. At wide/narrow
-    // host sizes this made controls drift into the black side bars.
     auto area = getLocalBounds();
     if (geminiChassisSprite.isValid() && geminiChassisSprite.getHeight() > 0) {
         const float chassisAspect = static_cast<float>(geminiChassisSprite.getWidth())
@@ -2229,8 +2215,6 @@ void Roots96AudioProcessorEditor::resized() {
     stripInner.removeFromLeft(8);
 
     if (!choices.empty()) {
-        // Use explicit gutters between cells. The previous minimum-width clamp
-        // could make the final cells spill outside the chassis at compact sizes.
         constexpr int choiceGap = 10;
         const int count = static_cast<int>(choices.size());
         const int totalGaps = choiceGap * juce::jmax(0, count - 1);
@@ -2245,13 +2229,15 @@ void Roots96AudioProcessorEditor::resized() {
         }
     }
 
+    // Stage 4.1: Equal section heights with a consistent visible gap between them.
     area.removeFromTop(8);
 
-    const int gap = juce::jmax(6, juce::roundToInt(area.getHeight() * 0.012f));
-    const int secH = juce::jmax(126, (area.getHeight() - gap) / 2);
-    preampSectionRect   = area.removeFromTop(secH);
-    area.removeFromTop(gap);
-    dynamicsSectionRect = area;
+    const int sectionGap = juce::jlimit(8, 20, juce::roundToInt(area.getHeight() * 0.018f));
+    const int equalSectionH = juce::jmax(132, (area.getHeight() - sectionGap) / 2);
+
+    preampSectionRect = area.removeFromTop(equalSectionH);
+    area.removeFromTop(sectionGap);
+    dynamicsSectionRect = area.removeFromTop(equalSectionH);
 
     auto layoutRow = [](const juce::Rectangle<int>& sec,
                         std::vector<KnobSlot>& list,
@@ -2263,24 +2249,58 @@ void Roots96AudioProcessorEditor::resized() {
         if (n <= 0)
             return;
 
-        // Keep the full knob silhouette inside the inset metal face. The chassis
-        // has a visible screw/frame margin at both ends; a narrow 12 px inset
-        // let the first and last knobs hang over that frame.
-        const int horizontalInset = juce::jlimit(34, 64, sec.getWidth() / 22);
-        const auto rowRect = sec.reduced(horizontalInset, 0)
-                                .withTrimmedTop(34).withTrimmedBottom(5);
-        const int cellW = rowRect.getWidth() / n;
+        const int horizontalInset = juce::jlimit(36, 68, sec.getWidth() / 20);
+        const int topPad = juce::jlimit(24, 34, sec.getHeight() / 6);
+        const int bottomPad = juce::jlimit(8, 16, sec.getHeight() / 14);
+
+        const auto contentRect = sec.reduced(horizontalInset, 0)
+                                    .withTrimmedTop(topPad)
+                                    .withTrimmedBottom(bottomPad);
+
+        const float cellW = static_cast<float>(contentRect.getWidth()) / static_cast<float>(n);
+        const int labelH = 14;
+        const int valueH = 15;
+        const int gapY = 3;
 
         for (int i = 0; i < n; ++i) {
-            const auto& slot = list[startIdx + static_cast<size_t>(i)];
-            const auto r = juce::Rectangle<int>(
-                rowRect.getX() + i * cellW + 2,
-                rowRect.getY() + 18,
-                juce::jmax(48, cellW - 4),
-                juce::jmax(62, rowRect.getHeight() - 20));
-            list[startIdx + static_cast<size_t>(i)].bounds = r;
-            if (slot.slider)
-                slot.slider->setBounds(r);
+            auto& slot = list[startIdx + static_cast<size_t>(i)];
+
+            const int cellLeft = juce::roundToInt(static_cast<float>(contentRect.getX()) + i * cellW);
+            const int cellRight = juce::roundToInt(static_cast<float>(contentRect.getX()) + (i + 1) * cellW);
+            const auto cell = juce::Rectangle<int>(cellLeft, contentRect.getY(),
+                                                   juce::jmax(1, cellRight - cellLeft),
+                                                   contentRect.getHeight());
+
+            const auto labelRect = juce::Rectangle<int>(cell.getX() + 2, cell.getY(),
+                                                        juce::jmax(1, cell.getWidth() - 4), labelH);
+            const auto valueRect = juce::Rectangle<int>(cell.getX() + 2, cell.getBottom() - valueH,
+                                                        juce::jmax(1, cell.getWidth() - 4), valueH);
+
+            const int knobAreaTop = labelRect.getBottom() + gapY;
+            const int knobAreaH = juce::jmax(24, valueRect.getY() - gapY - knobAreaTop);
+            const int targetKnobW = juce::roundToInt(static_cast<float>(cell.getWidth()) * 0.81f);
+            const int knobDiam = juce::jlimit(16, juce::jmin(targetKnobW, knobAreaH),
+                                              juce::jmin(cell.getWidth() - 4, knobAreaH));
+
+            const auto knobBounds = juce::Rectangle<int>(
+                cell.getCentreX() - knobDiam / 2,
+                knobAreaTop + (knobAreaH - knobDiam) / 2,
+                knobDiam,
+                knobDiam);
+
+            slot.bounds = knobBounds;
+
+            if (slot.slider != nullptr) {
+                const auto fullControlBounds = juce::Rectangle<int>(
+                    cell.getX() + 1,
+                    knobAreaTop,
+                    juce::jmax(1, cell.getWidth() - 2),
+                    juce::jmax(24, valueRect.getBottom() - knobAreaTop));
+                slot.slider->setTextBoxStyle(juce::Slider::TextBoxBelow, false,
+                                             juce::jmax(36, cell.getWidth() - 6), valueH);
+                slot.slider->setBounds(fullControlBounds);
+            }
+            juce::ignoreUnused(labelRect);
         }
     };
 
