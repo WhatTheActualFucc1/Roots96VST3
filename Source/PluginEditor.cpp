@@ -2098,7 +2098,7 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             g.drawRect(stripBarRect.toFloat(), 1.0f);
         }
 
-        // Merge WAH, OCT, PITCH rectangular cavities into one unified recess with three evenly spaced toggles
+        // Subtle dark recess behind WAH/OCT/PITCH without opaque patch edges
         juce::Rectangle<float> dynGroupUnion;
         for (const auto& c : choices) {
             if (c.combo == nullptr)
@@ -2109,11 +2109,11 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             }
         }
         if (!dynGroupUnion.isEmpty()) {
-            const auto mergedBox = dynGroupUnion.expanded(4.0f, 1.0f);
-            g.setColour(juce::Colour(0xfc07080a));
-            g.fillRoundedRectangle(mergedBox, 3.0f);
-            g.setColour(juce::Colour(0x32ffffff));
-            g.drawRoundedRectangle(mergedBox.reduced(0.5f), 3.0f, 1.0f);
+            const auto mergedBox = dynGroupUnion.expanded(4.0f * uiScale, 2.0f * uiScale);
+            g.setColour(juce::Colour(0x55060709));
+            g.fillRoundedRectangle(mergedBox, 3.0f * uiScale);
+            g.setColour(juce::Colour(0x28ffffff));
+            g.drawRoundedRectangle(mergedBox.reduced(0.5f), 3.0f * uiScale, 0.8f);
         }
 
         auto drawCenteredEffectToggle = [&](const juce::Rectangle<float>& r,
@@ -2366,30 +2366,30 @@ void Roots96AudioProcessorEditor::resized() {
     preampSectionRect   = normRect(0.068f, 0.415f, 0.864f, 0.265f);
     dynamicsSectionRect = normRect(0.068f, 0.700f, 0.864f, 0.265f);
 
-    // Head banner inner elements
-    headBadgeRect = normRect(0.320f, 0.088f, 0.220f, 0.145f);
-    // Centered on the dark metallic plate between the light-grey badge plate and PWR switch
-    presetPanelRect = normRect(0.556f, 0.085f, 0.264f, 0.145f);
+    // Head banner inner elements (centered on the chassis plates)
+    headBadgeRect   = normRect(0.352f, 0.088f, 0.190f, 0.145f);
+    presetPanelRect = normRect(0.558f, 0.088f, 0.260f, 0.145f);
     if (!toggles.empty())
-        toggles[0].bounds = normRect(0.835f, 0.100f, 0.088f, 0.115f);
+        toggles[0].bounds = normRect(0.838f, 0.102f, 0.084f, 0.112f);
 
-    const int comboH = juce::roundToInt(23.0f * uiScale);
-    const int btnDiam = juce::roundToInt(28.0f * uiScale);
-    const int gapY   = juce::roundToInt(6.0f * uiScale);
+    const int comboH = juce::roundToInt(22.0f * uiScale);
+    const int btnDiam = juce::roundToInt(26.0f * uiScale);
+    const int gapY   = juce::roundToInt(7.0f * uiScale);
     const int totalH = comboH + gapY + btnDiam;
-    const int startY = presetPanelRect.getCentreY() - totalH / 2 + juce::roundToInt(5.0f * uiScale);
+    const int startY = presetPanelRect.getCentreY() - totalH / 2 + juce::roundToInt(4.0f * uiScale);
 
-    const int boxW = juce::jmin(presetPanelRect.getWidth() - 16, juce::roundToInt(210.0f * uiScale));
+    const int boxW = juce::jmin(presetPanelRect.getWidth() - juce::roundToInt(24.0f * uiScale),
+                                juce::roundToInt(204.0f * uiScale));
     const int boxX = presetPanelRect.getCentreX() - boxW / 2;
     presetBox.setBounds(boxX, startY, boxW, comboH);
 
     const int btnY = presetBox.getBottom() + gapY;
-    const int spanW = juce::jmax(btnDiam * 3, boxW);
-    const int spanLeft = presetPanelRect.getCentreX() - spanW / 2;
-    const int stepX = (spanW - btnDiam) / 2;
-    applyPresetButton.setBounds(spanLeft, btnY, btnDiam, btnDiam);
-    savePresetButton.setBounds(spanLeft + stepX, btnY, btnDiam, btnDiam);
-    deletePresetButton.setBounds(spanLeft + stepX * 2, btnY, btnDiam, btnDiam);
+    const int btnSpan = juce::jmin(boxW - juce::roundToInt(12.0f * uiScale), juce::roundToInt(176.0f * uiScale));
+    const int btnLeft = presetPanelRect.getCentreX() - btnSpan / 2;
+    const int stepX = (btnSpan - btnDiam) / 2;
+    applyPresetButton.setBounds(btnLeft, btnY, btnDiam, btnDiam);
+    savePresetButton.setBounds(btnLeft + stepX, btnY, btnDiam, btnDiam);
+    deletePresetButton.setBounds(btnLeft + stepX * 2, btnY, btnDiam, btnDiam);
 
     // Strip bar inner controls (choices + CHAOS + CAB IR) with balanced rack spacing
     auto stripInner = stripBarRect.reduced(juce::roundToInt(16.0f * uiScale),
@@ -2448,9 +2448,9 @@ void Roots96AudioProcessorEditor::resized() {
         if (n <= 0)
             return;
 
-        const int horizontalInset = juce::roundToInt(14.0f * uiScale);
-        const int topPad = juce::roundToInt(34.0f * uiScale);
-        const int bottomPad = juce::roundToInt(6.0f * uiScale);
+        const int horizontalInset = juce::roundToInt(20.0f * uiScale);
+        const int topPad = juce::roundToInt(36.0f * uiScale);
+        const int bottomPad = juce::roundToInt(10.0f * uiScale);
 
         const auto contentRect = sec.reduced(horizontalInset, 0)
                                     .withTrimmedTop(topPad)
@@ -2459,7 +2459,7 @@ void Roots96AudioProcessorEditor::resized() {
         const float cellW = static_cast<float>(contentRect.getWidth()) / static_cast<float>(n);
         const int labelH = juce::roundToInt(14.0f * uiScale);
         const int valueH = juce::roundToInt(15.0f * uiScale);
-        const int gapY = 2;
+        const int gapY = juce::roundToInt(3.0f * uiScale);
 
         for (int i = 0; i < n; ++i) {
             auto& slot = list[startIdx + static_cast<size_t>(i)];
@@ -2472,9 +2472,10 @@ void Roots96AudioProcessorEditor::resized() {
 
             const int knobAreaTop = cell.getY() + labelH + gapY;
             const int knobAreaH = juce::jmax(24, cell.getHeight() - labelH - valueH - gapY * 2);
-            const int maxByWidth = juce::roundToInt(cell.getWidth() * 0.84f);
+            const float widthFactor = (n > 12) ? 0.78f : 0.80f;
+            const int maxByWidth = juce::roundToInt(cell.getWidth() * widthFactor);
             const int knobDiam = juce::jlimit(20, juce::jmax(20, juce::jmin(maxByWidth, knobAreaH)),
-                                              juce::jmin(cell.getWidth() - 6, knobAreaH));
+                                              juce::jmin(cell.getWidth() - 8, knobAreaH));
 
             slot.bounds = juce::Rectangle<int>(
                 cell.getCentreX() - knobDiam / 2,
