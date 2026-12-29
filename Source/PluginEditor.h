@@ -319,6 +319,7 @@ private:
     void drawVentSlots(juce::Graphics& g, const juce::Rectangle<int>& area, juce::Colour tint) const;
     void drawSpriteFallbackBackground(juce::Graphics& g) const;
 
+    juce::Rectangle<int> computeChassisBounds() const noexcept;
     void layoutDrawers();
     void paintIrDrawer(juce::Graphics& g, juce::Colour accent);
     void paintChaosDrawer(juce::Graphics& g, juce::Colour accent);
