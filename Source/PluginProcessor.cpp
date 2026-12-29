@@ -5,6 +5,7 @@
 
 namespace {
 constexpr float kPi = 3.14159265358979323846f;
+constexpr int kChaosMask = 16384 - 1;
 
 float softSat(float x) noexcept {
     return std::tanh(x);
@@ -395,7 +396,6 @@ void Roots96AudioProcessor::applyChaosStage(juce::AudioBuffer<float>& buffer) {
     float* ch0 = buffer.getWritePointer(0);
     float* ch1 = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
 
-    constexpr int mask = static_cast<int>(chaosDelayL.size()) - 1;
     const float pitchRatio = octMode == 2 ? 4.0f : (octMode == 1 ? 2.0f : 1.0f);
 
     for (int i = 0; i < buffer.getNumSamples(); ++i) {
@@ -425,7 +425,7 @@ void Roots96AudioProcessor::applyChaosStage(juce::AudioBuffer<float>& buffer) {
             wetR += pTap * 0.35f * chaosEnv * 4.0f;
         }
 
-        chaosDelayWr = (chaosDelayWr + 1) & mask;
+        chaosDelayWr = (chaosDelayWr + 1) & kChaosMask;
 
         ch0[i] = (dryL * (1.0f - mix) + wetL * mix) * outGain;
         if (ch1 != nullptr)
@@ -645,11 +645,10 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     };
 
     const float trimGain = juce::Decibels::decibelsToGain((loadF("input_trim", 5.0f) - 5.0f) * 3.0f);
-    inputGain.setGain(trimGain);
+    inputGain.setGainLinear(trimGain);
     juce::dsp::AudioBlock<float> block(buffer);
     inputGain.process(juce::dsp::ProcessContextReplacing<float>(block));
 
-    // Запись в кольцевой буфер тюнера
     {
         const float* r0 = buffer.getReadPointer(0);
         int wr = tunerWritePos.load();
@@ -670,10 +669,8 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         return;
     }
 
-    // 1. Pre-FX (Borland Phaser & Flanger) до преампа
     applyPreFxStage(buffer);
 
-    // 2. Gate + Boost + Preamp/Voicing
     const int chanIdx = juce::roundToInt(loadF("channel", 0.0f));
     const bool boostOn = loadF("boost_en", 1.0f) >= 0.5f;
     const int boostChar = juce::roundToInt(loadF("boost_char", 3.0f));
@@ -719,7 +716,6 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             xR = softSat(xR * boostDrv * charScale) * boostLvl * (0.7f + 0.3f * boostTone);
         }
 
-        // Auto-wah (если включён)
         if (loadF("wah_en", 0.0f) >= 0.5f) {
             const float sens = 0.002f + loadF("wah_sens", 6.5f) * 0.004f;
             wahEnv = wahEnv * 0.995f + std::max(std::abs(xL), std::abs(xR)) * sens;
@@ -755,13 +751,12 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             ch1[i] = xR;
     }
 
-    // 3. Chaos, IR и Post-FX (Room Reverb + Shimmer + Stereo H-Delay)
     applyChaosStage(buffer);
     applyIrStage(buffer);
     applyPostFxStage(buffer);
 
     const float outGain = juce::Decibels::decibelsToGain((loadF("output", 5.5f) - 5.5f) * 3.0f);
-    outputGain.setGain(outGain);
+    outputGain.setGainLinear(outGain);
     outputGain.process(juce::dsp::ProcessContextReplacing<float>(block));
 }
 
