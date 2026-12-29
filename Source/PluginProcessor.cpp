@@ -216,8 +216,31 @@ juce::AudioProcessorValueTreeState::ParameterLayout Roots96AudioProcessor::build
 }
 
 void Roots96AudioProcessor::resetDspState() {
+    // Keep reset allocation-free and avoid constructing the ~1.2 MB PostFxState
+    // temporary on the caller's stack. prepareToPlay() may be called from a
+    // host-managed thread with a comparatively small stack (notably in REAPER).
     preFxState = PreFxState {};
-    postFxState = PostFxState {};
+
+    postFxState.dlyL.fill(0.0f);
+    postFxState.dlyR.fill(0.0f);
+    postFxState.dlyWr = 0;
+    postFxState.dlyLpL = postFxState.dlyLpR = 0.0f;
+    postFxState.dlyHpL = postFxState.dlyHpR = 0.0f;
+    postFxState.dlyModPhase = 0.0f;
+
+    for (auto& channel : postFxState.combL)
+        channel.fill(0.0f);
+    for (auto& channel : postFxState.combR)
+        channel.fill(0.0f);
+    postFxState.combIdxL.fill(0);
+    postFxState.combIdxR.fill(0);
+    postFxState.revLpL = postFxState.revLpR = 0.0f;
+
+    postFxState.shimBufL.fill(0.0f);
+    postFxState.shimBufR.fill(0.0f);
+    postFxState.shimWr = 0;
+    postFxState.shimPhase = 0.0f;
+    postFxState.shimLpL = postFxState.shimLpR = 0.0f;
 
     chaosPhase = 0.0f;
     chaosEnv = 0.0f;
