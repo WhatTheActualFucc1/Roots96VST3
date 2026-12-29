@@ -84,6 +84,8 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawRotarySlider(
         const auto frame = Roots96Ui::extractStripFrame(knobStrip, frameIdx, frames);
         if (frame.isValid()) {
             g.drawImage(frame, knobRect, juce::RectanglePlacement::centred);
+            g.setColour(accentColour.withAlpha(slider.isEnabled() ? 0.55f : 0.2f));
+            g.drawEllipse(knobRect.reduced(1.5f), 1.2f);
             return;
         }
     }
@@ -208,27 +210,27 @@ const std::array<Roots96AudioProcessorEditor::FactoryPreset, 5>& getFactoryPrese
         { "Groove", 0, 1, 3, 2, 0, 0, 0, 0, 0,
           5.0f, 6.5f, 4.5f, 6.5f, 6.0f, 5.5f, 5.0f, 4.5f, 5.5f, 4.5f, 4.5f, 5.5f,
           6.0f, 4.0f, 6.0f, 6.0f, 5.5f, 3.5f, 2.5f,
-          4.0f, 4.5f, 5.5f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
+          4.0f, 4.5f, 10.0f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
 
         { "Tight Riff", 0, 1, 3, 2, 0, 0, 0, 0, 0,
           5.5f, 7.2f, 4.0f, 7.6f, 7.2f, 6.4f, 6.8f, 6.0f, 7.4f, 3.8f, 5.0f, 5.5f,
           6.8f, 4.8f, 6.2f, 6.5f, 6.8f, 4.2f, 2.0f,
-          5.2f, 5.5f, 6.0f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
+          5.2f, 5.5f, 10.0f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
 
-        { "Drop Octave", 1, 1, 3, 3, 0, 1, 1, 0, 0,
+        { "Drop Octave", 1, 1, 3, 3, 0, 1, 0, 0, 0,
           5.0f, 6.8f, 5.2f, 7.0f, 6.6f, 6.0f, 5.8f, 5.0f, 8.2f, 3.5f, 5.2f, 5.0f,
           5.4f, 3.6f, 6.5f, 6.8f, 7.5f, 4.8f, 1.8f,
-          4.6f, 4.8f, 6.2f, 6.5f, 7.0f, 8.0f, 8.0f, 7.5f },
+          4.6f, 4.8f, 10.0f, 6.5f, 7.0f, 8.0f, 8.0f, 7.5f },
 
         { "Rage Wah", 1, 1, 0, 1, 1, 0, 1, 0, 0,
           5.2f, 7.8f, 4.2f, 7.8f, 5.2f, 7.2f, 5.5f, 7.0f, 5.0f, 4.8f, 5.8f, 5.2f,
           5.2f, 6.4f, 6.8f, 7.2f, 4.5f, 3.2f, 3.2f,
-          5.8f, 5.2f, 6.8f, 7.4f, 8.6f, 8.5f, 8.5f, 7.0f },
+          5.8f, 5.2f, 10.0f, 7.4f, 8.6f, 8.5f, 8.5f, 7.0f },
 
         { "Fat Fuzz Thall", 2, 1, 4, 2, 0, 0, 0, 1, 1,
           5.4f, 7.5f, 4.6f, 7.4f, 6.8f, 6.2f, 5.6f, 6.0f, 6.8f, 4.2f, 5.2f, 5.5f,
           6.6f, 4.6f, 6.4f, 6.2f, 6.0f, 4.0f, 2.2f,
-          6.5f, 5.2f, 6.2f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f }
+          6.5f, 5.2f, 10.0f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f }
     }};
     return presets;
 }
@@ -310,8 +312,8 @@ float detectPitchYin(const float* samples, int n, double sampleRate) {
 
 int getLogoFrameIndex(bool powerOn, bool rageMode, bool thallMode) noexcept {
     if (!powerOn || thallMode)
-        return 0; // серый спрайт в байпасе и на канале THALL
-    return rageMode ? 2 : 1; // 1 = Jungle (жёлтый), 2 = Rage (красный)
+        return 0;
+    return rageMode ? 2 : 1;
 }
 
 juce::Image extractFrameSafe(const juce::Image& strip, int frameIndex, int frames = 3) {
@@ -400,6 +402,14 @@ juce::Colour Roots96AudioProcessorEditor::getBoostCharColour(const juce::String&
     const auto upper = charName.toUpperCase();
     if (upper.contains("FUZZ"))
         return juce::Colour(0xff4cc3ff);
+    if (upper.contains("TUBE SCREAMER") || upper.contains("TS"))
+        return juce::Colour(0xff6ee05a);
+    if (upper.contains("GRIND"))
+        return juce::Colour(0xffffb347);
+    if (upper.contains("BRUTAL"))
+        return juce::Colour(0xffff5252);
+    if (upper.contains("PRECISION"))
+        return juce::Colour(0xfff5d76e);
     return fallback;
 }
 
@@ -461,7 +471,7 @@ void Roots96AudioProcessorEditor::loadUserPresets() {
 
         p.boostDrv     = static_cast<float>(elem->getDoubleAttribute("boost_drv", 4.0));
         p.boostLvl     = static_cast<float>(elem->getDoubleAttribute("boost_lvl", 4.5));
-        p.boostTone    = static_cast<float>(elem->getDoubleAttribute("boost_tone", 5.5));
+        p.boostTone    = static_cast<float>(elem->getDoubleAttribute("boost_tone", 10.0));
         p.wahSens      = static_cast<float>(elem->getDoubleAttribute("wah_sens", 6.5));
         p.wahPeak      = static_cast<float>(elem->getDoubleAttribute("wah_peak", 7.0));
         p.wahMix       = static_cast<float>(elem->getDoubleAttribute("wah_mix", 8.0));
@@ -770,7 +780,7 @@ void Roots96AudioProcessorEditor::openSavePresetDialog() {
 
                 pr.boostDrv     = safeThis->getParamPlainValue("boost_drv", 4.0f);
                 pr.boostLvl     = safeThis->getParamPlainValue("boost_lvl", 4.5f);
-                pr.boostTone    = safeThis->getParamPlainValue("boost_tone", 5.5f);
+                pr.boostTone    = safeThis->getParamPlainValue("boost_tone", 10.0f);
                 pr.wahSens      = safeThis->getParamPlainValue("wah_sens", 6.5f);
                 pr.wahPeak      = safeThis->getParamPlainValue("wah_peak", 7.0f);
                 pr.wahMix       = safeThis->getParamPlainValue("wah_mix", 8.0f);
@@ -892,12 +902,11 @@ void Roots96AudioProcessorEditor::timerCallback() {
     if (chIdx != lastChannelIndex || pwr != lastPowerState) {
         lastChannelIndex = chIdx;
         lastPowerState = pwr;
-        if (spriteLookAndFeel) {
-            const juce::Colour accent = !pwr
-                ? juce::Colour(0xff6b707a)
-                : (thallMode ? juce::Colour(0xff4cc3ff) : getChannelColour(chIdx, chName));
-            spriteLookAndFeel->setAccentColour(accent);
-        }
+        const juce::Colour channelAccent = !pwr
+            ? juce::Colour(0xff6b707a)
+            : (thallMode ? juce::Colour(0xff4cc3ff) : getChannelColour(chIdx, chName));
+        if (spriteLookAndFeel)
+            spriteLookAndFeel->setAccentColour(channelAccent);
         needsRepaint = true;
     }
 
@@ -976,7 +985,7 @@ void Roots96AudioProcessorEditor::loadSprites() {
 
     if (knobSprite.isValid() || toggleSprite.isValid()) {
         spriteLookAndFeel = std::make_unique<SpriteLookAndFeel>(knobSprite, toggleSprite);
-        spriteLookAndFeel->setAccentColour(juce::Colour(0xffd8ccb6));
+        spriteLookAndFeel->setAccentColour(juce::Colour(0xffe0b84c));
 
         if (knobSprite.isValid()) {
             for (auto& k : knobs)
@@ -1831,9 +1840,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     const bool powerOn = powerRaw != nullptr
                              ? (powerRaw->load() >= 0.5f)
                              : ((!toggles.empty() && toggles[0].button) ? toggles[0].button->getToggleState() : true);
-    const juce::Colour neutralAccent = !powerOn
-                                           ? juce::Colour(0xff6b707a)
-                                           : (thallMode ? juce::Colour(0xff4cc3ff) : juce::Colour(0xffd8ccb6));
     const juce::Colour ledAccent = powerOn
                                        ? (thallMode ? juce::Colour(0xff4cc3ff)
                                                     : (rageMode ? juce::Colour(0xffe05a47)
@@ -1993,7 +1999,7 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             const bool active = chaosDrawerOpen || chaosOn;
             g.setColour(active ? juce::Colour(0xff1e2128) : juce::Colour(0xff131519));
             g.fillRoundedRectangle(chaosButtonRect.toFloat(), 2.0f);
-            g.setColour(active ? juce::Colour(0x66ffffff) : juce::Colour(0x24ffffff));
+            g.setColour(active ? ledAccent.withAlpha(0.85f) : juce::Colour(0x24ffffff));
             g.drawRoundedRectangle(chaosButtonRect.toFloat().reduced(0.6f), 2.0f, 1.0f);
             g.setColour(active ? juce::Colour(0xfffff6e5) : juce::Colour(0xffd6cec0));
             g.setFont(Roots96Ui::makePanelFont(9.0f, true));
@@ -2014,13 +2020,14 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                 const bool active = idx > 0;
                 const juce::Colour led = (c.paramId == "boost_en") ? boostLedColour : ledAccent;
                 drawToggleSwitch(g, r, c.label, active, led);
+                if (c.paramId == "boost_en" && active) {
+                    g.setColour(boostLedColour.withAlpha(0.32f));
+                    g.drawRoundedRectangle(r.expanded(1.0f), 2.5f, 1.4f);
+                }
             } else {
                 const bool isChannel = c.paramId == "channel";
                 const bool active = isChannel ? true : (idx > 0);
-                const juce::Colour channelLed = powerOn
-                    ? (thallMode ? juce::Colour(0xff4cc3ff)
-                                 : (rageMode ? juce::Colour(0xffe34b3d) : juce::Colour(0xffffc84a)))
-                    : juce::Colour(0xff555963);
+                const juce::Colour channelLed = ledAccent;
                 g.setColour(active ? juce::Colour(0xff1a1c22) : juce::Colour(0xff131519));
                 g.fillRoundedRectangle(r, 2.0f);
                 g.setColour(isChannel ? channelLed.withAlpha(powerOn ? 0.95f : 0.35f)
@@ -2055,7 +2062,7 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             const bool active = irDrawerOpen || irOn;
             g.setColour(active ? juce::Colour(0xff1e2128) : juce::Colour(0xff131519));
             g.fillRoundedRectangle(irButtonRect.toFloat(), 2.0f);
-            g.setColour(active ? juce::Colour(0x66ffffff) : juce::Colour(0x24ffffff));
+            g.setColour(active ? ledAccent.withAlpha(0.85f) : juce::Colour(0x24ffffff));
             g.drawRoundedRectangle(irButtonRect.toFloat().reduced(0.6f), 2.0f, 1.0f);
             g.setColour(active ? juce::Colour(0xfffff6e5) : juce::Colour(0xffd6cec0));
             g.setFont(Roots96Ui::makePanelFont(9.0f, true));
@@ -2093,8 +2100,8 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         g.fillRect(getLocalBounds());
     }
 
-    paintChaosDrawer(g, neutralAccent);
-    paintIrDrawer(g, neutralAccent);
+    paintChaosDrawer(g, ledAccent);
+    paintIrDrawer(g, ledAccent);
 }
 
 void Roots96AudioProcessorEditor::resized() {
