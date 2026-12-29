@@ -84,8 +84,6 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawRotarySlider(
         const auto frame = Roots96Ui::extractStripFrame(knobStrip, frameIdx, frames);
         if (frame.isValid()) {
             g.drawImage(frame, knobRect, juce::RectanglePlacement::centred);
-            g.setColour(accentColour.withAlpha(slider.isEnabled() ? 0.55f : 0.2f));
-            g.drawEllipse(knobRect.reduced(1.5f), 1.2f);
             return;
         }
     }
@@ -205,43 +203,123 @@ juce::String u8(const char* s) {
     return juce::String::fromUTF8(s);
 }
 
-const std::array<Roots96AudioProcessorEditor::FactoryPreset, 15>& getFactoryPresets() {
-    static const std::array<Roots96AudioProcessorEditor::FactoryPreset, 15> presets {{
+struct ExtendedPresetState {
+    int phEn = 0;
+    float phRate = 2.2f;
+    float phFb = 5.5f;
+    float phMix = 5.0f;
+
+    int flEn = 0;
+    float flRate = 1.8f;
+    float flFb = 5.0f;
+    float flMix = 4.5f;
+
+    int revEn = 0;
+    float revMix = 1.5f;
+
+    int shimEn = 0;
+    float shimMix = 1.0f;
+
+    int dlyEn = 0;
+    float dlyTime = 380.0f;
+    float dlyFb = 4.2f;
+    float dlyAnalog = 5.0f;
+    float dlyMix = 2.0f;
+
+    int chaosEn = 0;
+    float chaosPanic = 0.0f;
+    float chaosAmount = 0.0f;
+    float chaosSpeed = 2.5f;
+    float chaosRise = 1.0f;
+    int chaosOct = 0;
+    float chaosMix = 100.0f;
+    float chaosOut = 0.0f;
+};
+
+ExtendedPresetState getExtendedPresetStateForName(const juce::String& name) {
+    if (name.equalsIgnoreCase("LIMP BIZKIT - BREAK STUFF")) {
+        return { 0, 2.2f, 5.5f, 5.0f,  0, 1.8f, 5.0f, 4.5f,  0, 1.0f,  0, 1.0f,  0, 340.0f, 3.5f, 5.0f, 1.8f,
+                 0, 0.0f, 0.0f, 2.5f, 1.0f, 0, 100.0f, 0.0f };
+    }
+    if (name.equalsIgnoreCase("LIMP BIZKIT - FILTHY GROOVE")) {
+        return { 0, 2.2f, 5.5f, 5.0f,  0, 1.8f, 5.0f, 4.5f,  0, 1.0f,  0, 1.0f,  0, 360.0f, 4.0f, 6.0f, 2.0f,
+                 0, 0.0f, 0.0f, 2.5f, 1.0f, 0, 100.0f, 0.0f };
+    }
+    if (name.equalsIgnoreCase("DEFTONES - MY OWN SUMMER WIDE")) {
+        return { 1, 0.8f, 3.2f, 2.2f,  0, 1.4f, 4.0f, 3.0f,  1, 2.2f,  0, 1.0f,  1, 560.0f, 3.0f, 2.5f, 2.0f,
+                 0, 0.0f, 0.0f, 2.5f, 1.0f, 0, 100.0f, 0.0f };
+    }
+    if (name.equalsIgnoreCase("LEAD - VORTEX ENGINE")) {
+        return { 0, 2.2f, 5.5f, 5.0f,
+                 1, 0.65f, 7.2f, 6.8f,
+                 1, 3.0f,
+                 0, 1.0f,
+                 1, 390.0f, 4.25f, 6.15f, 3.4f,
+                 1, 0.0f, 2.8f, 6.4f, 1.2f, 0, 18.0f, -1.5f };
+    }
+    if (name.equalsIgnoreCase("CLASSIC METAL LEAD")) {
+        return { 0, 2.2f, 5.5f, 5.0f,  0, 1.8f, 5.0f, 4.5f,  1, 1.8f,  0, 1.0f,  1, 430.0f, 3.8f, 3.0f, 2.5f,
+                 0, 0.0f, 0.0f, 2.5f, 1.0f, 0, 100.0f, 0.0f };
+    }
+    return {};
+}
+
+const std::array<Roots96AudioProcessorEditor::FactoryPreset, 11>& getFactoryPresets() {
+    static const std::array<Roots96AudioProcessorEditor::FactoryPreset, 11> presets {{
         { "Groove", 0, 1, 3, 2, 0, 0, 0, 0, 0,
-          5.0f, 6.5f, 4.5f, 6.5f, 6.0f, 5.5f, 5.0f, 4.5f, 5.5f, 4.5f, 4.5f, 5.5f,
+          5.0f, 6.5f, 4.5f, 6.5f, 6.0f, 5.5f, 5.0f, 4.5f, 5.5f, 4.5f, 4.5f, 7.0f,
           6.0f, 4.0f, 6.0f, 6.0f, 5.5f, 3.5f, 2.5f,
           4.0f, 4.5f, 10.0f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
 
         { "Tight Riff", 0, 1, 3, 2, 0, 0, 0, 0, 0,
-          5.5f, 7.2f, 4.0f, 7.6f, 7.2f, 6.4f, 6.8f, 6.0f, 7.4f, 3.8f, 5.0f, 5.5f,
+          5.5f, 7.2f, 4.0f, 7.6f, 7.2f, 6.4f, 6.8f, 6.0f, 7.4f, 3.8f, 5.0f, 7.0f,
           6.8f, 4.8f, 6.2f, 6.5f, 6.8f, 4.2f, 2.0f,
           5.2f, 5.5f, 10.0f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
 
         { "Drop Octave", 1, 1, 3, 3, 0, 1, 0, 0, 0,
-          5.0f, 6.8f, 5.2f, 7.0f, 6.6f, 6.0f, 5.8f, 5.0f, 8.2f, 3.5f, 5.2f, 5.0f,
+          5.0f, 6.8f, 5.2f, 7.0f, 6.6f, 6.0f, 5.8f, 5.0f, 8.2f, 3.5f, 5.2f, 7.0f,
           5.4f, 3.6f, 6.5f, 6.8f, 7.5f, 4.8f, 1.8f,
           4.6f, 4.8f, 10.0f, 6.5f, 7.0f, 8.0f, 8.0f, 7.5f },
 
         { "Rage Wah", 1, 1, 0, 1, 1, 0, 1, 0, 0,
-          5.2f, 7.8f, 4.2f, 7.8f, 5.2f, 7.2f, 5.5f, 7.0f, 5.0f, 4.8f, 5.8f, 5.2f,
+          5.2f, 7.8f, 4.2f, 7.8f, 5.2f, 7.2f, 5.5f, 7.0f, 5.0f, 4.8f, 5.8f, 7.0f,
           5.2f, 6.4f, 6.8f, 7.2f, 4.5f, 3.2f, 3.2f,
           5.8f, 5.2f, 10.0f, 7.4f, 8.6f, 8.5f, 8.5f, 7.0f },
 
         { "Fat Fuzz Thall", 2, 1, 4, 2, 0, 0, 0, 1, 1,
-          5.4f, 7.5f, 4.6f, 7.4f, 6.8f, 6.2f, 5.6f, 6.0f, 6.8f, 4.2f, 5.2f, 5.5f,
+          5.4f, 7.5f, 4.6f, 7.4f, 6.8f, 6.2f, 5.6f, 6.0f, 6.8f, 4.2f, 5.2f, 7.0f,
           6.6f, 4.6f, 6.4f, 6.2f, 6.0f, 4.0f, 2.2f,
           6.5f, 5.2f, 10.0f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
 
-        { "KORN - BLIND RHYTHM", 1, 1, 3, 2, 0, 0, 0, 0, 0, 5.40f, 8.00f, 4.00f, 8.00f, 7.40f, 6.80f, 6.90f, 4.20f, 7.60f, 4.00f, 6.80f, 5.20f, 6.70f, 3.80f, 7.00f, 7.20f, 5.40f, 5.00f, 2.40f, 4.20f, 5.40f, 7.00f, 6.20f, 5.40f, 6.80f, 6.50f, 6.20f },
-        { "KORN - BLIND LEAD", 1, 1, 3, 2, 0, 0, 0, 0, 0, 5.20f, 7.60f, 4.40f, 7.60f, 6.80f, 7.00f, 6.40f, 5.80f, 6.80f, 4.40f, 7.60f, 5.00f, 6.20f, 5.20f, 7.40f, 7.60f, 5.00f, 4.40f, 2.40f, 4.00f, 5.80f, 6.80f, 6.40f, 6.40f, 7.40f, 6.00f, 6.40f },
-        { "LIMP BIZKIT - BREAK STUFF", 1, 1, 1, 2, 0, 0, 0, 0, 0, 5.60f, 7.60f, 4.20f, 7.40f, 7.00f, 6.80f, 6.60f, 5.40f, 7.00f, 4.40f, 5.80f, 5.30f, 6.80f, 4.50f, 6.40f, 6.30f, 5.00f, 5.20f, 2.60f, 5.00f, 5.60f, 6.80f, 6.80f, 5.80f, 6.40f, 6.80f, 6.20f },
-        { "LIMP BIZKIT - FILTHY GROOVE", 1, 1, 4, 2, 0, 0, 0, 0, 1, 5.20f, 7.20f, 3.80f, 8.00f, 7.80f, 6.20f, 7.20f, 4.60f, 6.80f, 4.00f, 5.60f, 5.00f, 7.20f, 4.00f, 6.20f, 6.00f, 5.20f, 5.00f, 2.40f, 5.40f, 5.80f, 7.00f, 6.40f, 5.80f, 6.40f, 6.60f, 6.00f },
-        { "DEFTONES - MY OWN SUMMER", 0, 1, 3, 2, 0, 0, 0, 0, 0, 5.20f, 7.00f, 5.00f, 7.00f, 7.20f, 5.80f, 5.80f, 5.80f, 6.80f, 5.00f, 5.20f, 5.40f, 6.40f, 4.80f, 6.00f, 5.60f, 5.80f, 4.20f, 3.00f, 4.40f, 5.60f, 6.60f, 5.60f, 5.60f, 6.00f, 6.20f, 6.40f },
-        { "DEFTONES - MY OWN SUMMER WIDE", 0, 1, 3, 2, 0, 0, 0, 0, 0, 5.00f, 6.80f, 5.40f, 6.80f, 6.80f, 6.20f, 5.40f, 6.20f, 6.40f, 5.20f, 6.80f, 5.40f, 6.00f, 5.20f, 6.40f, 6.80f, 5.80f, 4.00f, 3.00f, 4.00f, 5.80f, 6.40f, 5.80f, 6.80f, 7.00f, 6.00f, 6.80f },
-        { "LEAD - STARFALL", 1, 1, 3, 2, 0, 0, 0, 0, 0, 5.00f, 7.80f, 4.60f, 7.80f, 6.60f, 7.20f, 6.40f, 6.20f, 6.80f, 4.20f, 7.80f, 5.00f, 6.00f, 5.60f, 7.20f, 7.80f, 5.00f, 3.80f, 2.00f, 4.20f, 5.80f, 6.60f, 6.40f, 7.00f, 7.60f, 6.20f, 6.80f },
-        { "LEAD - VORTEX ENGINE", 1, 1, 2, 2, 0, 0, 0, 0, 0, 5.00f, 7.20f, 4.00f, 7.60f, 6.80f, 6.80f, 7.00f, 5.20f, 6.80f, 4.20f, 7.20f, 5.00f, 6.40f, 4.80f, 6.80f, 7.20f, 5.20f, 4.20f, 2.20f, 5.00f, 5.80f, 6.80f, 6.00f, 6.40f, 7.00f, 6.40f, 6.80f },
-        { "LEAD - FEEDBACK RIOT", 1, 1, 4, 2, 1, 1, 1, 0, 1, 5.20f, 7.40f, 3.80f, 8.20f, 7.00f, 6.40f, 7.80f, 4.80f, 6.60f, 3.80f, 7.00f, 4.80f, 6.80f, 4.20f, 6.80f, 7.00f, 5.00f, 4.00f, 2.00f, 5.20f, 5.80f, 7.00f, 6.40f, 6.00f, 7.20f, 6.80f, 6.80f },
-        { "CLASSIC METAL LEAD", 1, 1, 0, 2, 0, 0, 0, 0, 0, 5.40f, 7.60f, 5.00f, 7.40f, 6.60f, 7.00f, 6.20f, 6.00f, 7.20f, 4.60f, 6.60f, 5.20f, 6.40f, 5.20f, 6.60f, 7.20f, 5.20f, 4.40f, 2.40f, 5.00f, 5.80f, 6.60f, 6.40f, 6.40f, 7.20f, 6.40f, 6.80f },
+        { "Korn - Fat Rhythm", 1, 1, 3, 3, 0, 1, 0, 0, 0,
+          5.00f, 6.80f, 5.20f, 7.00f, 6.60f, 6.00f, 5.80f, 5.00f, 8.20f, 3.50f, 5.20f, 7.0f,
+          10.00f, 3.20f, 6.50f, 6.80f, 7.50f, 4.80f, 1.80f,
+          10.00f, 10.00f, 10.00f, 6.50f, 7.00f, 8.00f, 8.00f, 7.50f },
+
+        { "LIMP BIZKIT - BREAK STUFF", 1, 1, 1, 2, 0, 0, 0, 0, 0,
+          5.60f, 7.60f, 4.20f, 7.40f, 7.00f, 6.80f, 6.60f, 5.40f, 7.00f, 4.40f, 5.80f, 7.0f,
+          6.80f, 4.50f, 6.40f, 6.30f, 5.00f, 5.20f, 2.60f,
+          5.00f, 5.60f, 6.80f, 6.80f, 5.80f, 6.40f, 6.80f, 6.20f },
+
+        { "LIMP BIZKIT - FILTHY GROOVE", 1, 1, 4, 2, 0, 0, 0, 0, 1,
+          5.20f, 7.20f, 3.80f, 8.00f, 7.80f, 6.20f, 7.20f, 4.60f, 6.80f, 4.00f, 5.60f, 7.0f,
+          7.20f, 4.00f, 6.20f, 6.00f, 5.20f, 5.00f, 2.40f,
+          5.40f, 5.80f, 7.00f, 6.40f, 5.80f, 6.40f, 6.60f, 6.00f },
+
+        { "DEFTONES - MY OWN SUMMER WIDE", 0, 1, 3, 2, 0, 0, 0, 0, 0,
+          5.00f, 6.80f, 5.40f, 6.80f, 6.80f, 6.20f, 5.40f, 6.20f, 6.40f, 5.20f, 6.80f, 7.0f,
+          6.00f, 5.20f, 6.40f, 6.80f, 5.80f, 4.00f, 3.00f,
+          4.00f, 5.80f, 6.40f, 5.80f, 6.80f, 7.00f, 6.00f, 6.80f },
+
+        { "LEAD - VORTEX ENGINE", 1, 1, 2, 2, 0, 0, 0, 0, 0,
+          5.00f, 7.20f, 4.00f, 7.60f, 6.80f, 6.80f, 7.00f, 5.20f, 6.80f, 4.20f, 7.20f, 7.0f,
+          6.40f, 4.80f, 6.80f, 7.20f, 5.20f, 4.20f, 2.20f,
+          5.00f, 5.80f, 6.80f, 6.00f, 6.40f, 7.00f, 6.40f, 6.80f },
+
+        { "CLASSIC METAL LEAD", 1, 1, 0, 2, 0, 0, 0, 0, 0,
+          5.40f, 7.60f, 5.00f, 7.40f, 6.60f, 7.00f, 6.20f, 6.00f, 7.20f, 4.60f, 6.60f, 7.0f,
+          3.20f, 6.80f, 8.20f, 7.20f, 5.20f, 4.40f, 2.40f,
+          6.20f, 10.00f, 10.00f, 6.40f, 6.40f, 7.20f, 6.40f, 6.80f },
     }};
     return presets;
 }
@@ -708,18 +786,53 @@ void Roots96AudioProcessorEditor::applyPresetByIndex(int presetIndex) {
         setParamValue("ps_depth", psDepth);
     };
 
+    auto applyExtendedState = [this](const ExtendedPresetState& ext) {
+        setChoiceIndex("prefx_phaser_en", ext.phEn);
+        setParamValue("prefx_phaser_rate", ext.phRate);
+        setParamValue("prefx_phaser_fb", ext.phFb);
+        setParamValue("prefx_phaser_mix", ext.phMix);
+
+        setChoiceIndex("prefx_flanger_en", ext.flEn);
+        setParamValue("prefx_flanger_rate", ext.flRate);
+        setParamValue("prefx_flanger_fb", ext.flFb);
+        setParamValue("prefx_flanger_mix", ext.flMix);
+
+        setChoiceIndex("postfx_rev_en", ext.revEn);
+        setParamValue("postfx_rev_mix", ext.revMix);
+
+        setChoiceIndex("postfx_shimmer_en", ext.shimEn);
+        setParamValue("postfx_shimmer_mix", ext.shimMix);
+
+        setChoiceIndex("postfx_dly_en", ext.dlyEn);
+        setParamValue("postfx_dly_time", ext.dlyTime);
+        setParamValue("postfx_dly_fb", ext.dlyFb);
+        setParamValue("postfx_dly_analog", ext.dlyAnalog);
+        setParamValue("postfx_dly_mix", ext.dlyMix);
+
+        setChoiceIndex("chaos_en", ext.chaosEn);
+        setParamValue("chaos_panic", ext.chaosPanic);
+        setParamValue("chaos_amount", ext.chaosAmount);
+        setParamValue("chaos_speed", ext.chaosSpeed);
+        setParamValue("chaos_rise", ext.chaosRise);
+        setChoiceIndex("chaos_oct", ext.chaosOct);
+        setParamValue("chaos_mix", ext.chaosMix);
+        setParamValue("chaos_out", ext.chaosOut);
+    };
+
     if (presetIndex < factoryCount) {
         const auto& pr = factory[static_cast<size_t>(presetIndex)];
         applyValues(pr.channelIdx, pr.boostEnIdx, pr.boostCharIdx, pr.atkStepIdx,
                     pr.wahEnIdx, pr.octEnIdx, pr.psEnIdx, pr.thallEnIdx, pr.boostFuzzIdx,
                     pr.inputTrim, pr.preampGain, pr.headroom, pr.grind,
                     pr.thump, pr.bite, pr.clank, pr.midRoar, pr.tight,
-                    pr.ampSag, pr.air, pr.output,
+                    pr.ampSag, pr.air, 7.0f,
                     pr.bass, pr.mid, pr.treble, pr.presence, pr.lowMidCut,
                     pr.gateThr, pr.gateRel,
                     pr.boostDrv, pr.boostLvl, pr.boostTone,
                     pr.wahSens, pr.wahPeak, pr.wahMix,
                     pr.psSens, pr.psDepth);
+        setParamValue("output", 7.0f);
+        applyExtendedState(getExtendedPresetStateForName(pr.name));
     } else {
         const size_t userIdx = static_cast<size_t>(presetIndex - factoryCount);
         if (userIdx >= userPresets.size())
@@ -735,98 +848,8 @@ void Roots96AudioProcessorEditor::applyPresetByIndex(int presetIndex) {
                     pr.boostDrv, pr.boostLvl, pr.boostTone,
                     pr.wahSens, pr.wahPeak, pr.wahMix,
                     pr.psSens, pr.psDepth);
+        applyExtendedState({});
     }
-
-    // Extended factory presets: FX and CHAOS are stored as parameter states.
-    // Indices 0-4 are the original factory presets and deliberately keep all added FX off.
-    auto applyExtended = [this](int idx) {
-        // Clear all added effect enables first so presets never inherit stale FX states.
-        setChoiceIndex("prefx_phaser_en", 0);
-        setChoiceIndex("prefx_flanger_en", 0);
-        setChoiceIndex("postfx_rev_en", 0);
-        setChoiceIndex("postfx_shimmer_en", 0);
-        setChoiceIndex("postfx_dly_en", 0);
-        setChoiceIndex("chaos_en", 0);
-        setChoiceIndex("chaos_oct", 0);
-        setParamValue("chaos_panic", 0.0f);
-        setParamValue("chaos_amount", 0.0f);
-        setParamValue("chaos_speed", 2.5f);
-        setParamValue("chaos_rise", 1.0f);
-        setParamValue("chaos_mix", 100.0f);
-        setParamValue("chaos_out", 0.0f);
-
-        auto fx = [this](int phEn, float phRate, float phFb, float phMix,
-                         int flEn, float flRate, float flFb, float flMix,
-                         int revEn, float revMix, int shimEn, float shimMix,
-                         int dlyEn, float dlyTime, float dlyFb, float dlyAnalog, float dlyMix) {
-            setChoiceIndex("prefx_phaser_en", phEn);
-            setParamValue("prefx_phaser_rate", phRate);
-            setParamValue("prefx_phaser_fb", phFb);
-            setParamValue("prefx_phaser_mix", phMix);
-            setChoiceIndex("prefx_flanger_en", flEn);
-            setParamValue("prefx_flanger_rate", flRate);
-            setParamValue("prefx_flanger_fb", flFb);
-            setParamValue("prefx_flanger_mix", flMix);
-            setChoiceIndex("postfx_rev_en", revEn);
-            setParamValue("postfx_rev_mix", revMix);
-            setChoiceIndex("postfx_shimmer_en", shimEn);
-            setParamValue("postfx_shimmer_mix", shimMix);
-            setChoiceIndex("postfx_dly_en", dlyEn);
-            setParamValue("postfx_dly_time", dlyTime);
-            setParamValue("postfx_dly_fb", dlyFb);
-            setParamValue("postfx_dly_analog", dlyAnalog);
-            setParamValue("postfx_dly_mix", dlyMix);
-        };
-
-        switch (idx) {
-            case 5: // Korn - Blind rhythm: extra top-end without thinning the low-mid punch.
-                fx(0, 2.2f, 5.5f, 5.0f, 0, 1.8f, 5.0f, 4.5f, 0, 1.5f, 0, 1.0f, 0, 380.0f, 4.2f, 5.0f, 2.0f);
-                break;
-            case 6: // Korn lead: controlled stereo space, long but clear repeats.
-                fx(0, 2.2f, 5.5f, 5.0f, 0, 1.8f, 5.0f, 4.5f, 1, 2.0f, 0, 1.0f, 1, 460.0f, 4.0f, 3.0f, 2.8f);
-                break;
-            case 7: // Limp Bizkit - Break Stuff: dry, punchy groove.
-                fx(0, 2.2f, 5.5f, 5.0f, 0, 1.8f, 5.0f, 4.5f, 0, 1.0f, 0, 1.0f, 0, 340.0f, 3.5f, 5.0f, 1.8f);
-                break;
-            case 8: // Limp Bizkit - dirtier/fuzzier variation.
-                fx(0, 2.2f, 5.5f, 5.0f, 0, 1.8f, 5.0f, 4.5f, 0, 1.0f, 0, 1.0f, 0, 360.0f, 4.0f, 6.0f, 2.0f);
-                break;
-            case 9: // Deftones - My Own Summer: thick and mostly dry, tiny room.
-                fx(0, 2.0f, 4.0f, 3.0f, 0, 1.4f, 4.0f, 3.0f, 1, 1.2f, 0, 1.0f, 0, 420.0f, 3.5f, 4.0f, 1.5f);
-                break;
-            case 10: // Deftones - more open/atmospheric companion.
-                fx(1, 0.8f, 3.2f, 2.2f, 0, 1.4f, 4.0f, 3.0f, 1, 2.2f, 0, 1.0f, 1, 560.0f, 3.0f, 2.5f, 2.0f);
-                break;
-            case 11: // Experimental lead: wide shimmer cloud + dotted-feel delay.
-                fx(1, 3.4f, 6.0f, 4.8f, 0, 1.8f, 4.5f, 3.0f, 1, 4.6f, 1, 6.8f, 1, 620.0f, 5.0f, 2.0f, 4.2f);
-                setChoiceIndex("chaos_en", 1); setParamValue("chaos_amount", 1.4f);
-                setParamValue("chaos_speed", 2.2f); setParamValue("chaos_rise", 2.8f);
-                setChoiceIndex("chaos_oct", 1); setParamValue("chaos_mix", 28.0f); setParamValue("chaos_out", -1.0f);
-                break;
-            case 12: // Experimental lead: metallic flanger + analog delay.
-                fx(0, 2.2f, 5.5f, 5.0f, 1, 0.65f, 7.2f, 6.8f, 1, 3.0f, 0, 1.0f, 1, 390.0f, 6.0f, 8.0f, 3.4f);
-                setChoiceIndex("chaos_en", 1); setParamValue("chaos_amount", 2.8f);
-                setParamValue("chaos_speed", 6.4f); setParamValue("chaos_rise", 1.2f);
-                setChoiceIndex("chaos_oct", 0); setParamValue("chaos_mix", 18.0f); setParamValue("chaos_out", -1.5f);
-                break;
-            case 13: // Experimental lead: feedback/noise-like chaos with shimmer tail.
-                fx(1, 5.8f, 8.0f, 6.8f, 1, 0.35f, 8.0f, 7.4f, 1, 4.0f, 1, 5.8f, 1, 740.0f, 7.2f, 7.0f, 4.6f);
-                setChoiceIndex("chaos_en", 1); setParamValue("chaos_panic", 1.8f);
-                setParamValue("chaos_amount", 6.4f); setParamValue("chaos_speed", 7.0f);
-                setParamValue("chaos_rise", 4.0f); setChoiceIndex("chaos_oct", 2);
-                setParamValue("chaos_mix", 38.0f); setParamValue("chaos_out", -2.0f);
-                break;
-            case 14: // Classic metal lead: focused boost, delay and room only.
-                fx(0, 2.2f, 5.5f, 5.0f, 0, 1.8f, 5.0f, 4.5f, 1, 1.8f, 0, 1.0f, 1, 430.0f, 3.8f, 3.0f, 2.5f);
-                break;
-            default:
-                break;
-        }
-    };
-    if (presetIndex >= 5 && presetIndex <= 14)
-        applyExtended(presetIndex);
-    else if (presetIndex >= 0)
-        applyExtended(-1); // Clear FX for legacy factory and user presets that do not store FX.
 
     repaint();
 }
@@ -1732,7 +1755,6 @@ void Roots96AudioProcessorEditor::layoutDrawers() {
         k.slider->setVisible(!overlapsIr && !overlapsChaos && !overlapsFx);
     }
 
-    // Правая шторка (IR)
     {
         const int pad = 14;
         const int innerX = irDrawerRect.getX() + pad;
@@ -1761,7 +1783,6 @@ void Roots96AudioProcessorEditor::layoutDrawers() {
         }
     }
 
-    // Левая шторка (CHAOS + TUNER)
     {
         const int pad = 14;
         const int innerX = chaosDrawerRect.getX() + pad;
@@ -1800,8 +1821,6 @@ void Roots96AudioProcessorEditor::layoutDrawers() {
             tunerRefRects[static_cast<size_t>(i)] = juce::Rectangle<int>(innerX + i * (refW + 6), 360, refW, 30);
     }
 
-
-    // FX drawer shares the right-side slide-in area with the IR drawer.
     const int fxDrawerW = 420;
     const int fxVisibleW = juce::roundToInt(fxDrawerW * fxDrawerProgress);
     fxDrawerRect = juce::Rectangle<int>(getWidth() - fxVisibleW, 0, fxDrawerW, getHeight());
