@@ -1,22 +1,20 @@
 #pragma once
 
-#include <juce_audio_processors/juce_audio_processors.h>
-#include <juce_gui_extra/juce_gui_extra.h>
+#include <JuceHeader.h>
+#include "PluginProcessor.h"
 #include <array>
 #include <memory>
 #include <vector>
 
-#include "PluginProcessor.h"
-
 namespace Roots96Ui {
 juce::Font makePanelFont(float height, bool bold = false);
 juce::Font makeBadgeFont(float height);
-juce::Image extractStripFrame(const juce::Image& strip, int frameIndex, int totalFrames = 0);
+juce::Image extractStripFrame(const juce::Image& strip, int frameIndex, int totalFrames = -1);
 } // namespace Roots96Ui
 
 class Roots96AudioProcessorEditor : public juce::AudioProcessorEditor,
-                                     public juce::Timer,
-                                     public juce::FileDragAndDropTarget {
+                                    private juce::Timer,
+                                    public juce::FileDragCallbacks {
 public:
     struct FactoryPreset {
         const char* name;
@@ -61,31 +59,6 @@ public:
         float psDepth;
     };
 
-    struct ChaosPreset {
-        const char* name;
-        float panic;
-        float chaos;
-        float speed;
-        float rise;
-        int octave;
-        float dryWet;
-        float outputDb;
-        bool enabled;
-    };
-
-    explicit Roots96AudioProcessorEditor(Roots96AudioProcessor& p);
-    ~Roots96AudioProcessorEditor() override;
-
-    void paint(juce::Graphics& g) override;
-    void resized() override;
-    void mouseDown(const juce::MouseEvent& event) override;
-    void mouseUp(const juce::MouseEvent& event) override;
-    void timerCallback() override;
-
-    bool isInterestedInFileDrag(const juce::StringArray& files) override;
-    void filesDropped(const juce::StringArray& files, int x, int y) override;
-
-private:
     struct UserPreset {
         juce::String name;
         int channelIdx = 0;
@@ -121,7 +94,7 @@ private:
 
         float boostDrv = 4.0f;
         float boostLvl = 4.5f;
-        float boostTone = 5.5f;
+        float boostTone = 10.0f;
         float wahSens = 6.5f;
         float wahPeak = 7.0f;
         float wahMix = 8.0f;
@@ -129,18 +102,46 @@ private:
         float psDepth = 6.5f;
     };
 
+    struct ChaosPreset {
+        const char* name;
+        float panic;
+        float chaos;
+        float speed;
+        float rise;
+        int octave;
+        float dryWet;
+        float outputDb;
+        bool enabled;
+    };
+
+    explicit Roots96AudioProcessorEditor(Roots96AudioProcessor&);
+    ~Roots96AudioProcessorEditor() override;
+
+    void paint(juce::Graphics&) override;
+    void resized() override;
+    void mouseDown(const juce::MouseEvent& event) override;
+    void mouseUp(const juce::MouseEvent& event) override;
+
+    bool isInterestedInFileDrag(const juce::StringArray& files) override;
+    void filesDropped(const juce::StringArray& files, int x, int y) override;
+
+private:
     class SpriteLookAndFeel : public juce::LookAndFeel_V4 {
     public:
-        SpriteLookAndFeel(juce::Image knobStrip, juce::Image buttonStrip);
+        SpriteLookAndFeel(juce::Image knob, juce::Image button);
 
         void setAccentColour(juce::Colour c) noexcept { accentColour = c; }
+        juce::Colour getAccentColour() const noexcept { return accentColour; }
+
         void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
                               float sliderPos, float rotaryStartAngle, float rotaryEndAngle,
                               juce::Slider& slider) override;
+
         void drawButtonBackground(juce::Graphics& g, juce::Button& button,
                                   const juce::Colour& backgroundColour,
                                   bool shouldDrawButtonAsHighlighted,
                                   bool shouldDrawButtonAsDown) override;
+
         void drawButtonText(juce::Graphics& g, juce::TextButton& button,
                             bool shouldDrawButtonAsHighlighted,
                             bool shouldDrawButtonAsDown) override;
@@ -152,105 +153,93 @@ private:
     };
 
     struct KnobSlot {
-        juce::String paramId;
+        const char* paramId = nullptr;
         juce::String label;
+        juce::Rectangle<int> bounds;
         std::unique_ptr<juce::Slider> slider;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
-        juce::Rectangle<int> bounds;
     };
 
     struct ChoiceSlot {
-        juce::String paramId;
+        const char* paramId = nullptr;
         juce::String label;
+        juce::Rectangle<int> bounds;
         std::unique_ptr<juce::ComboBox> combo;
         std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment;
-        juce::Rectangle<int> bounds;
     };
 
     struct ToggleSlot {
-        juce::String paramId;
+        const char* paramId = nullptr;
         juce::String label;
+        juce::Rectangle<int> bounds;
         std::unique_ptr<juce::ToggleButton> button;
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attachment;
-        juce::Rectangle<int> bounds;
     };
 
     struct IrKnob {
-        const char* paramId;
-        const char* label;
+        const char* paramId = nullptr;
+        juce::String label;
+        juce::Rectangle<int> bounds;
         std::unique_ptr<juce::Slider> slider;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
-        juce::Rectangle<int> bounds;
     };
 
     struct ChaosKnob {
-        const char* paramId;
-        const char* label;
-        float minVal;
-        float maxVal;
-        float defaultVal;
+        const char* paramId = nullptr;
+        juce::String label;
+        float minVal = 0.0f;
+        float maxVal = 10.0f;
+        float defaultVal = 0.0f;
+        juce::Rectangle<int> bounds;
         std::unique_ptr<juce::Slider> slider;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
-        juce::Rectangle<int> bounds;
     };
+
+    void timerCallback() override;
+
+    void loadSprites();
+    void buildControls();
+    void buildIrDrawerControls();
+    void buildChaosDrawerControls();
+    void addToggle(const char* paramId, const char* label);
+    void configureTooltips();
+
+    void buildPresetBar();
+    void loadUserPresets();
+    void saveUserPresets() const;
+    juce::File getUserPresetsFile() const;
+    void refreshPresetBox(int selectId = -1);
+    void applyPresetByIndex(int presetIndex);
+    void openSavePresetDialog();
+    void deleteSelectedUserPreset();
+
+    void applyChaosPreset(int idx);
+    void updateTunerFromAudio();
+
+    float getParamPlainValue(const char* paramId, float fallback) const noexcept;
+    int getChoiceIndex(const char* paramId, int fallback) const noexcept;
+    void setParamValue(const char* paramId, float plainValue);
+    void setChoiceIndex(const char* paramId, int index);
+
+    bool isRageChannel(int channelIndex, const juce::String& channelName) const;
+    juce::Colour getChannelColour(int channelIndex, const juce::String& channelName) const;
+    juce::Colour getBoostCharColour(const juce::String& charName, juce::Colour fallback) const;
+    bool isToggleEffectParam(const juce::String& paramId) const noexcept;
+
+    void drawToggleSwitch(juce::Graphics& g, const juce::Rectangle<float>& bounds,
+                          const juce::String& label, bool isOn, juce::Colour ledColour) const;
+    void drawVentSlots(juce::Graphics& g, const juce::Rectangle<int>& area, juce::Colour tint) const;
+    void drawSpriteFallbackBackground(juce::Graphics& g) const;
+
+    void layoutDrawers();
+    void paintIrDrawer(juce::Graphics& g, juce::Colour accent);
+    void paintChaosDrawer(juce::Graphics& g, juce::Colour accent);
+    bool handleDrawersMouseDown(const juce::MouseEvent& event);
+    void openIrFileDialog();
 
     Roots96AudioProcessor& audioProcessor;
 
-    std::vector<KnobSlot> knobs;
-    std::vector<ChoiceSlot> choices;
-    std::vector<ToggleSlot> toggles;
-    std::vector<IrKnob> irKnobs;
-    std::vector<ChaosKnob> chaosKnobs;
-    std::vector<UserPreset> userPresets;
-
-    juce::ComboBox presetBox;
-    juce::TextButton applyPresetButton;
-    juce::TextButton savePresetButton;
-    juce::TextButton deletePresetButton;
-    std::unique_ptr<juce::AlertWindow> savePresetDialog;
-
-    juce::Rectangle<int> headBannerRect;
-    juce::Rectangle<int> headBadgeRect;
-    juce::Rectangle<int> presetPanelRect;
-    juce::Rectangle<int> stripBarRect;
-    juce::Rectangle<int> preampSectionRect;
-    juce::Rectangle<int> dynamicsSectionRect;
-
-    // Правая шторка: IR Cabinet Loader
-    bool irDrawerOpen = false;
-    float irDrawerProgress = 0.0f;
-    juce::Rectangle<int> irButtonRect;
-    juce::Rectangle<int> irDrawerRect;
-    juce::Rectangle<int> irCloseRect;
-    juce::Rectangle<int> irEnableRect;
-    juce::Rectangle<int> irLoadRect;
-    juce::Rectangle<int> irClearRect;
-    std::unique_ptr<juce::FileChooser> irFileChooser;
-
-    // Левая шторка: ROOTS CHAOS + TUNER
-    bool chaosDrawerOpen = false;
-    float chaosDrawerProgress = 0.0f;
-    int chaosDrawerTab = 0; // 0 = CHAOS, 1 = TUNER
-    bool chaosMomentaryMode = false;
-    bool chaosMomOctActive = false;
-    bool chaosMomPwrActive = false;
-    int chaosPresetIndex = 0;
-    int tunerRefIdx = 1; // 0 = 432, 1 = 440, 2 = 442
-    float detectedHz = 0.0f;
-    float smoothedCents = 0.0f;
-    juce::String detectedNote { "--" };
-    std::array<float, 4096> tunerScratch {};
-
-    juce::Rectangle<int> chaosButtonRect;
-    juce::Rectangle<int> chaosDrawerRect;
-    juce::Rectangle<int> chaosCloseRect;
-    juce::Rectangle<int> chaosTabChaosRect;
-    juce::Rectangle<int> chaosTabTunerRect;
-    juce::Rectangle<int> chaosEnableRect;
-    juce::Rectangle<int> chaosModeRect;
-    juce::Rectangle<int> chaosPresetRect;
-    std::array<juce::Rectangle<int>, 3> chaosOctRects {};
-    std::array<juce::Rectangle<int>, 3> tunerRefRects {};
+    std::unique_ptr<SpriteLookAndFeel> spriteLookAndFeel;
 
     juce::Image backgroundSprite;
     juce::Image plateBgSprite;
@@ -269,50 +258,72 @@ private:
     juce::Image knobSprite;
     juce::Image toggleSprite;
 
-    std::unique_ptr<SpriteLookAndFeel> spriteLookAndFeel;
+    std::vector<KnobSlot> knobs;
+    std::vector<ChoiceSlot> choices;
+    std::vector<ToggleSlot> toggles;
+    std::vector<IrKnob> irKnobs;
+    std::vector<ChaosKnob> chaosKnobs;
+
+    juce::ComboBox presetBox;
+    juce::TextButton applyPresetButton;
+    juce::TextButton savePresetButton;
+    juce::TextButton deletePresetButton;
+    std::vector<UserPreset> userPresets;
+    std::unique_ptr<juce::AlertWindow> savePresetDialog;
+
+    juce::Rectangle<int> headBannerRect;
+    juce::Rectangle<int> headBadgeRect;
+    juce::Rectangle<int> presetPanelRect;
+    juce::Rectangle<int> stripBarRect;
+    juce::Rectangle<int> preampSectionRect;
+    juce::Rectangle<int> dynamicsSectionRect;
+
+    juce::Rectangle<int> chaosButtonRect;
+    juce::Rectangle<int> irButtonRect;
+
+    bool irDrawerOpen = false;
+    bool chaosDrawerOpen = false;
+    float irDrawerProgress = 0.0f;
+    float chaosDrawerProgress = 0.0f;
+    int chaosDrawerTab = 0; // 0 = CHAOS, 1 = TUNER, 2 = PRE-FX
+
+    juce::Rectangle<int> irDrawerRect;
+    juce::Rectangle<int> irCloseRect;
+    juce::Rectangle<int> irEnableRect;
+    juce::Rectangle<int> irLoadRect;
+    juce::Rectangle<int> irClearRect;
+    juce::Rectangle<int> postRevEnableRect;
+    juce::Rectangle<int> postShimEnableRect;
+    juce::Rectangle<int> postDlyEnableRect;
+
+    juce::Rectangle<int> chaosDrawerRect;
+    juce::Rectangle<int> chaosCloseRect;
+    juce::Rectangle<int> chaosTabChaosRect;
+    juce::Rectangle<int> chaosTabTunerRect;
+    juce::Rectangle<int> chaosTabPreFxRect;
+    juce::Rectangle<int> chaosPresetRect;
+    juce::Rectangle<int> chaosEnableRect;
+    juce::Rectangle<int> chaosModeRect;
+    std::array<juce::Rectangle<int>, 3> chaosOctRects {};
+    std::array<juce::Rectangle<int>, 3> tunerRefRects {};
+    juce::Rectangle<int> preFxPhaserEnRect;
+    juce::Rectangle<int> preFxFlangerEnRect;
+
+    int chaosPresetIndex = 0;
+    bool chaosMomentaryMode = false;
+    bool chaosMomOctActive = false;
+    bool chaosMomPwrActive = false;
+
+    int tunerRefIdx = 1;
+    float detectedHz = 0.0f;
+    float smoothedCents = 0.0f;
+    juce::String detectedNote { "--" };
+    std::array<float, 4096> tunerScratch {};
 
     int lastChannelIndex = -1;
     bool lastPowerState = true;
 
-    void buildControls();
-    void buildIrDrawerControls();
-    void buildChaosDrawerControls();
-    void buildPresetBar();
-    void loadSprites();
-    void configureTooltips();
-    void addToggle(const char* paramId, const char* label);
-
-    float getParamPlainValue(const char* paramId, float fallback) const noexcept;
-    int getChoiceIndex(const char* paramId, int fallback) const noexcept;
-    void setParamValue(const char* paramId, float plainValue);
-    void setChoiceIndex(const char* paramId, int index);
-
-    juce::File getUserPresetsFile() const;
-    void loadUserPresets();
-    void saveUserPresets() const;
-    void refreshPresetBox(int selectId = -1);
-    void applyPresetByIndex(int presetIndex);
-    void openSavePresetDialog();
-    void deleteSelectedUserPreset();
-
-    void applyChaosPreset(int idx);
-    void updateTunerFromAudio();
-
-    bool isToggleEffectParam(const juce::String& paramId) const noexcept;
-    bool isRageChannel(int channelIndex, const juce::String& channelName) const;
-    juce::Colour getChannelColour(int channelIndex, const juce::String& channelName) const;
-    juce::Colour getBoostCharColour(const juce::String& charName, juce::Colour fallback) const;
-
-    void drawToggleSwitch(juce::Graphics& g, const juce::Rectangle<float>& bounds,
-                          const juce::String& label, bool isOn, juce::Colour ledColour) const;
-    void drawVentSlots(juce::Graphics& g, const juce::Rectangle<int>& area, juce::Colour tint) const;
-    void drawSpriteFallbackBackground(juce::Graphics& g) const;
-
-    void layoutDrawers();
-    void paintIrDrawer(juce::Graphics& g, juce::Colour accent);
-    void paintChaosDrawer(juce::Graphics& g, juce::Colour accent);
-    void openIrFileDialog();
-    bool handleDrawersMouseDown(const juce::MouseEvent& event);
+    std::unique_ptr<juce::FileChooser> irFileChooser;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Roots96AudioProcessorEditor)
 };
