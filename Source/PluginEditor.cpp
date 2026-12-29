@@ -203,27 +203,32 @@ juce::String u8(const char* s) {
     return juce::String::fromUTF8(s);
 }
 
-const std::array<Roots96AudioProcessorEditor::FactoryPreset, 4>& getFactoryPresets() {
-    static const std::array<Roots96AudioProcessorEditor::FactoryPreset, 4> presets {{
-        { "Groove", 0, 1, 3, 2, 0, 0, 0,
+const std::array<Roots96AudioProcessorEditor::FactoryPreset, 5>& getFactoryPresets() {
+    static const std::array<Roots96AudioProcessorEditor::FactoryPreset, 5> presets {{
+        { "Groove", 0, 1, 3, 2, 0, 0, 0, 0, 0,
           5.0f, 6.5f, 4.5f, 6.5f, 6.0f, 5.5f, 5.0f, 4.5f, 5.5f, 4.5f, 4.5f, 5.5f,
           6.0f, 4.0f, 6.0f, 6.0f, 5.5f, 3.5f, 2.5f,
           4.0f, 4.5f, 5.5f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
 
-        { "Tight Riff", 0, 1, 3, 2, 0, 0, 0,
+        { "Tight Riff", 0, 1, 3, 2, 0, 0, 0, 0, 0,
           5.5f, 7.2f, 4.0f, 7.6f, 7.2f, 6.4f, 6.8f, 6.0f, 7.4f, 3.8f, 5.0f, 5.5f,
           6.8f, 4.8f, 6.2f, 6.5f, 6.8f, 4.2f, 2.0f,
           5.2f, 5.5f, 6.0f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
 
-        { "Drop Octave", 1, 1, 3, 3, 0, 1, 1,
+        { "Drop Octave", 1, 1, 3, 3, 0, 1, 1, 0, 0,
           5.0f, 6.8f, 5.2f, 7.0f, 6.6f, 6.0f, 5.8f, 5.0f, 8.2f, 3.5f, 5.2f, 5.0f,
           5.4f, 3.6f, 6.5f, 6.8f, 7.5f, 4.8f, 1.8f,
           4.6f, 4.8f, 6.2f, 6.5f, 7.0f, 8.0f, 8.0f, 7.5f },
 
-        { "Rage Wah", 1, 1, 0, 1, 1, 0, 1,
+        { "Rage Wah", 1, 1, 0, 1, 1, 0, 1, 0, 0,
           5.2f, 7.8f, 4.2f, 7.8f, 5.2f, 7.2f, 5.5f, 7.0f, 5.0f, 4.8f, 5.8f, 5.2f,
           5.2f, 6.4f, 6.8f, 7.2f, 4.5f, 3.2f, 3.2f,
-          5.8f, 5.2f, 6.8f, 7.4f, 8.6f, 8.5f, 8.5f, 7.0f }
+          5.8f, 5.2f, 6.8f, 7.4f, 8.6f, 8.5f, 8.5f, 7.0f },
+
+        { "Fat Fuzz Thall", 2, 1, 4, 2, 0, 0, 0, 1, 1,
+          5.4f, 7.5f, 4.6f, 7.4f, 6.8f, 6.2f, 5.6f, 6.0f, 6.8f, 4.2f, 5.2f, 5.5f,
+          6.6f, 4.6f, 6.4f, 6.2f, 6.0f, 4.0f, 2.2f,
+          6.5f, 5.2f, 6.2f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f }
     }};
     return presets;
 }
@@ -302,9 +307,10 @@ float detectPitchYin(const float* samples, int n, double sampleRate) {
     const float hz = static_cast<float>(sampleRate / static_cast<double>(betterTau));
     return (hz >= 32.0f && hz <= 1200.0f) ? hz : 0.0f;
 }
-int getLogoFrameIndex(bool powerOn, bool rageMode) noexcept {
-    if (!powerOn)
-        return 0; // серый спрайт в байпасе
+
+int getLogoFrameIndex(bool powerOn, bool rageMode, bool thallMode) noexcept {
+    if (!powerOn || thallMode)
+        return 0; // серый спрайт в байпасе и на канале THALL
     return rageMode ? 2 : 1; // 1 = Jungle (жёлтый), 2 = Rage (красный)
 }
 
@@ -391,7 +397,9 @@ bool Roots96AudioProcessorEditor::isToggleEffectParam(const juce::String& paramI
 
 juce::Colour Roots96AudioProcessorEditor::getBoostCharColour(const juce::String& charName,
                                                              juce::Colour fallback) const {
-    juce::ignoreUnused(charName);
+    const auto upper = charName.toUpperCase();
+    if (upper.contains("FUZZ"))
+        return juce::Colour(0xff4cc3ff);
     return fallback;
 }
 
@@ -427,6 +435,8 @@ void Roots96AudioProcessorEditor::loadUserPresets() {
         p.wahEnIdx     = elem->getIntAttribute("wah_en", 0);
         p.octEnIdx     = elem->getIntAttribute("oct_en", 0);
         p.psEnIdx      = elem->getIntAttribute("ps_en", 0);
+        p.thallEnIdx   = elem->getIntAttribute("thall_en", p.channelIdx == 2 ? 1 : 0);
+        p.boostFuzzIdx = elem->getIntAttribute("boost_fuzz", p.boostCharIdx == 4 ? 1 : 0);
 
         p.inputTrim    = static_cast<float>(elem->getDoubleAttribute("input_trim", 5.0));
         p.preampGain   = static_cast<float>(elem->getDoubleAttribute("preamp_gain", 6.5));
@@ -477,6 +487,8 @@ void Roots96AudioProcessorEditor::saveUserPresets() const {
         elem->setAttribute("wah_en", p.wahEnIdx);
         elem->setAttribute("oct_en", p.octEnIdx);
         elem->setAttribute("ps_en", p.psEnIdx);
+        elem->setAttribute("thall_en", p.thallEnIdx);
+        elem->setAttribute("boost_fuzz", p.boostFuzzIdx);
 
         elem->setAttribute("input_trim", p.inputTrim);
         elem->setAttribute("preamp_gain", p.preampGain);
@@ -617,7 +629,7 @@ void Roots96AudioProcessorEditor::applyPresetByIndex(int presetIndex) {
         return;
 
     auto applyValues = [&](int channelIdx, int boostEnIdx, int boostCharIdx, int atkStepIdx,
-                           int wahEnIdx, int octEnIdx, int psEnIdx,
+                           int wahEnIdx, int octEnIdx, int psEnIdx, int thallEnIdx, int boostFuzzIdx,
                            float inputTrim, float preampGain, float headroom, float grind,
                            float thump, float bite, float clank, float midRoar, float tight,
                            float ampSag, float air, float output,
@@ -626,6 +638,9 @@ void Roots96AudioProcessorEditor::applyPresetByIndex(int presetIndex) {
                            float boostDrv, float boostLvl, float boostTone,
                            float wahSens, float wahPeak, float wahMix,
                            float psSens, float psDepth) {
+        const int resolvedThall = (channelIdx == 2) ? 1 : thallEnIdx;
+        const int resolvedFuzz  = (boostCharIdx == 4) ? 1 : boostFuzzIdx;
+
         setChoiceIndex("channel", channelIdx);
         setChoiceIndex("boost_en", boostEnIdx);
         setChoiceIndex("boost_char", boostCharIdx);
@@ -633,6 +648,8 @@ void Roots96AudioProcessorEditor::applyPresetByIndex(int presetIndex) {
         setChoiceIndex("wah_en", wahEnIdx);
         setChoiceIndex("oct_en", octEnIdx);
         setChoiceIndex("ps_en", psEnIdx);
+        setChoiceIndex("thall_en", resolvedThall);
+        setChoiceIndex("boost_fuzz", resolvedFuzz);
 
         setParamValue("input_trim", inputTrim);
         setParamValue("preamp_gain", preampGain);
@@ -668,7 +685,7 @@ void Roots96AudioProcessorEditor::applyPresetByIndex(int presetIndex) {
     if (presetIndex < factoryCount) {
         const auto& pr = factory[static_cast<size_t>(presetIndex)];
         applyValues(pr.channelIdx, pr.boostEnIdx, pr.boostCharIdx, pr.atkStepIdx,
-                    pr.wahEnIdx, pr.octEnIdx, pr.psEnIdx,
+                    pr.wahEnIdx, pr.octEnIdx, pr.psEnIdx, pr.thallEnIdx, pr.boostFuzzIdx,
                     pr.inputTrim, pr.preampGain, pr.headroom, pr.grind,
                     pr.thump, pr.bite, pr.clank, pr.midRoar, pr.tight,
                     pr.ampSag, pr.air, pr.output,
@@ -683,7 +700,7 @@ void Roots96AudioProcessorEditor::applyPresetByIndex(int presetIndex) {
             return;
         const auto& pr = userPresets[userIdx];
         applyValues(pr.channelIdx, pr.boostEnIdx, pr.boostCharIdx, pr.atkStepIdx,
-                    pr.wahEnIdx, pr.octEnIdx, pr.psEnIdx,
+                    pr.wahEnIdx, pr.octEnIdx, pr.psEnIdx, pr.thallEnIdx, pr.boostFuzzIdx,
                     pr.inputTrim, pr.preampGain, pr.headroom, pr.grind,
                     pr.thump, pr.bite, pr.clank, pr.midRoar, pr.tight,
                     pr.ampSag, pr.air, pr.output,
@@ -727,6 +744,8 @@ void Roots96AudioProcessorEditor::openSavePresetDialog() {
                 pr.wahEnIdx     = safeThis->getChoiceIndex("wah_en", 0);
                 pr.octEnIdx     = safeThis->getChoiceIndex("oct_en", 0);
                 pr.psEnIdx      = safeThis->getChoiceIndex("ps_en", 0);
+                pr.thallEnIdx   = (pr.channelIdx == 2) ? 1 : safeThis->getChoiceIndex("thall_en", 0);
+                pr.boostFuzzIdx = (pr.boostCharIdx == 4) ? 1 : safeThis->getChoiceIndex("boost_fuzz", 0);
 
                 pr.inputTrim    = safeThis->getParamPlainValue("input_trim", 5.0f);
                 pr.preampGain   = safeThis->getParamPlainValue("preamp_gain", 6.5f);
@@ -861,6 +880,8 @@ void Roots96AudioProcessorEditor::timerCallback() {
         }
         return "JUNGLE";
     }();
+    const bool thallMode = (chIdx == 2) || chName.toUpperCase().contains("THALL")
+                           || (getChoiceIndex("thall_en", 0) > 0);
 
     auto* powerRawTimer = audioProcessor.apvts.getRawParameterValue("power");
     const bool pwr = powerRawTimer != nullptr
@@ -872,8 +893,10 @@ void Roots96AudioProcessorEditor::timerCallback() {
         lastChannelIndex = chIdx;
         lastPowerState = pwr;
         if (spriteLookAndFeel) {
-            spriteLookAndFeel->setAccentColour(
-                pwr ? getChannelColour(chIdx, chName) : juce::Colour(0xff6b707a));
+            const juce::Colour accent = !pwr
+                ? juce::Colour(0xff6b707a)
+                : (thallMode ? juce::Colour(0xff4cc3ff) : getChannelColour(chIdx, chName));
+            spriteLookAndFeel->setAccentColour(accent);
         }
         needsRepaint = true;
     }
@@ -914,15 +937,19 @@ void Roots96AudioProcessorEditor::timerCallback() {
 
 bool Roots96AudioProcessorEditor::isRageChannel(int channelIndex, const juce::String& channelName) const {
     const auto upper = channelName.toUpperCase();
+    if (upper.contains("THALL"))
+        return false;
     if (upper.contains("RAGE"))
         return true;
     if (upper.contains("JUNGLE"))
         return false;
-    return channelIndex > 0;
+    return channelIndex == 1;
 }
 
 juce::Colour Roots96AudioProcessorEditor::getChannelColour(int channelIndex,
                                                            const juce::String& channelName) const {
+    if (channelName.toUpperCase().contains("THALL") || channelIndex == 2)
+        return juce::Colour(0xff4cc3ff);
     return isRageChannel(channelIndex, channelName)
                ? juce::Colour(0xffe05a47)
                : juce::Colour(0xffe0b84c);
@@ -959,7 +986,6 @@ void Roots96AudioProcessorEditor::loadSprites() {
             for (auto& k : chaosKnobs)
                 if (k.slider) k.slider->setLookAndFeel(spriteLookAndFeel.get());
         }
-        // Кнопки пресетов (LOAD, SAVE, DEL) используют встроенный стиль без спрайтов
     }
 }
 
@@ -1134,7 +1160,7 @@ void Roots96AudioProcessorEditor::buildChaosDrawerControls() {
 void Roots96AudioProcessorEditor::configureTooltips() {
     auto tipForParam = [](const juce::String& id, const juce::String& fallback) -> juce::String {
         if (id == "power")       return u8("Питание / байпас");
-        if (id == "channel")     return u8("Канал: Jungle / Rage");
+        if (id == "channel")     return u8("Канал: Jungle / Rage / Thall");
         if (id == "input_trim")  return u8("Входной уровень");
         if (id == "preamp_gain") return u8("Гейн преампа");
         if (id == "output")      return u8("Выходной уровень");
@@ -1367,6 +1393,10 @@ void Roots96AudioProcessorEditor::mouseDown(const juce::MouseEvent& event) {
                                            idx, juce::sendNotificationSync);
                                    }
                                    safeThis->setChoiceIndex(paramId.toRawUTF8(), idx);
+                                   if (paramId == "channel")
+                                       safeThis->setChoiceIndex("thall_en", idx == 2 ? 1 : 0);
+                                   if (paramId == "boost_char")
+                                       safeThis->setChoiceIndex("boost_fuzz", idx == 4 ? 1 : 0);
                                    safeThis->repaint();
                                });
         } else if (isToggleEffectParam(paramId) && numItems == 2) {
@@ -1378,6 +1408,10 @@ void Roots96AudioProcessorEditor::mouseDown(const juce::MouseEvent& event) {
             const int nextIdx = (slot.combo->getSelectedItemIndex() + 1) % numItems;
             slot.combo->setSelectedItemIndex(nextIdx, juce::sendNotificationSync);
             setChoiceIndex(paramId.toRawUTF8(), nextIdx);
+            if (paramId == "channel")
+                setChoiceIndex("thall_en", nextIdx == 2 ? 1 : 0);
+            if (paramId == "boost_char")
+                setChoiceIndex("boost_fuzz", nextIdx == 4 ? 1 : 0);
             repaint();
         }
         return;
@@ -1789,15 +1823,21 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         return "JUNGLE";
     }();
 
-    const bool rageMode = isRageChannel(channelIndex, channelName);
+    const bool thallMode = (channelIndex == 2) || channelName.toUpperCase().contains("THALL")
+                           || (getChoiceIndex("thall_en", 0) > 0);
+    const bool rageMode  = !thallMode && isRageChannel(channelIndex, channelName);
+
     auto* powerRaw = audioProcessor.apvts.getRawParameterValue("power");
     const bool powerOn = powerRaw != nullptr
                              ? (powerRaw->load() >= 0.5f)
                              : ((!toggles.empty() && toggles[0].button) ? toggles[0].button->getToggleState() : true);
-    const juce::Colour neutralAccent = powerOn ? juce::Colour(0xffd8ccb6)
-                                               : juce::Colour(0xff6b707a);
+    const juce::Colour neutralAccent = !powerOn
+                                           ? juce::Colour(0xff6b707a)
+                                           : (thallMode ? juce::Colour(0xff4cc3ff) : juce::Colour(0xffd8ccb6));
     const juce::Colour ledAccent = powerOn
-                                       ? (rageMode ? juce::Colour(0xffe05a47) : juce::Colour(0xffe0b84c))
+                                       ? (thallMode ? juce::Colour(0xff4cc3ff)
+                                                    : (rageMode ? juce::Colour(0xffe05a47)
+                                                                : juce::Colour(0xffe0b84c)))
                                        : juce::Colour(0xff6b707a);
 
     const juce::String boostCharText = [&]() -> juce::String {
@@ -1827,8 +1867,7 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     };
 
     if (!headBannerRect.isEmpty()) {
-        if (!rageMode && powerOn) {
-            // Светлая металлическая панель на режиме Jungle
+        if (!rageMode && !thallMode && powerOn) {
             juce::ColourGradient metalGrad(juce::Colour(0xff6b6f76), 0.0f, static_cast<float>(headBannerRect.getY()),
                                            juce::Colour(0xff383b41), 0.0f, static_cast<float>(headBannerRect.getBottom()), false);
             g.setGradientFill(metalGrad);
@@ -1848,12 +1887,12 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         g.drawRect(headBannerRect.toFloat(), 1.2f);
 
         const auto chassis = headBannerRect.reduced(34, 34);
-        g.setColour((!rageMode && powerOn) ? juce::Colour(0xaa1a1c21) : juce::Colour(0xff0b0c0f));
+        g.setColour((!rageMode && !thallMode && powerOn) ? juce::Colour(0xaa1a1c21) : juce::Colour(0xff0b0c0f));
         g.fillRoundedRectangle(chassis.toFloat(), 4.0f);
-        g.setColour((!rageMode && powerOn) ? juce::Colour(0x55ffffff) : juce::Colour(0x28ffffff));
+        g.setColour((!rageMode && !thallMode && powerOn) ? juce::Colour(0x55ffffff) : juce::Colour(0x28ffffff));
         g.drawRoundedRectangle(chassis.toFloat().reduced(0.6f), 4.0f, 1.0f);
 
-        const int badgeFrame = getLogoFrameIndex(powerOn, rageMode);
+        const int badgeFrame = getLogoFrameIndex(powerOn, rageMode, thallMode);
 
         if (logoBezelSprite.isValid()) {
             const auto bezelFrame = extractFrameSafe(logoBezelSprite, badgeFrame, 3);
@@ -1866,7 +1905,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             }
         }
 
-        // Вертикальные прорези строго по бокам от шильдика
         {
             juce::Graphics::ScopedSaveState clipState(g);
             g.reduceClipRegion(chassis.reduced(4, 4));
@@ -1877,14 +1915,14 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             const int leftW = headBadgeRect.getX() - (chassis.getX() + 12);
             if (leftW >= 14) {
                 const auto leftVent = juce::Rectangle<int>(chassis.getX() + 12, ventY, leftW, ventH);
-                drawVentSlots(g, leftVent, (!rageMode && powerOn) ? juce::Colour(0xffe6dfd0) : juce::Colour(0xffffffff));
+                drawVentSlots(g, leftVent, (!rageMode && !thallMode && powerOn) ? juce::Colour(0xffe6dfd0) : juce::Colour(0xffffffff));
             }
 
             const int rightLimit = chassis.getRight() - 12;
             const int rightW = rightLimit - (headBadgeRect.getRight() + 12);
             if (rightW >= 14) {
                 const auto rightVent = juce::Rectangle<int>(headBadgeRect.getRight() + 12, ventY, rightW, ventH);
-                drawVentSlots(g, rightVent, (!rageMode && powerOn) ? juce::Colour(0xffe6dfd0) : juce::Colour(0xffffffff));
+                drawVentSlots(g, rightVent, (!rageMode && !thallMode && powerOn) ? juce::Colour(0xffe6dfd0) : juce::Colour(0xffffffff));
             }
         }
 
@@ -1903,7 +1941,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                         std::round(fittedW),
                         std::round(fittedH));
 
-                    // Непрозрачная подложка под шильдик без полупрозрачного ореола
                     g.setColour(juce::Colour(0xff101114));
                     g.fillRoundedRectangle(target.expanded(3.0f, 2.0f), 4.0f);
 
@@ -1911,7 +1948,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                     g.setOpacity(1.0f);
                     g.drawImage(logoFrame, target, juce::RectanglePlacement::stretchToFit);
 
-                    // Тонкая металлическая/акцентная рамка под формат шильдика
                     g.setColour(powerOn ? ledAccent.withAlpha(0.85f) : juce::Colour(0x55ffffff));
                     g.drawRoundedRectangle(target.reduced(0.5f), 4.0f, 1.4f);
                 }
@@ -1982,7 +2018,8 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                 const bool isChannel = c.paramId == "channel";
                 const bool active = isChannel ? true : (idx > 0);
                 const juce::Colour channelLed = powerOn
-                    ? (rageMode ? juce::Colour(0xffe34b3d) : juce::Colour(0xffffc84a))
+                    ? (thallMode ? juce::Colour(0xff4cc3ff)
+                                 : (rageMode ? juce::Colour(0xffe34b3d) : juce::Colour(0xffffc84a)))
                     : juce::Colour(0xff555963);
                 g.setColour(active ? juce::Colour(0xff1a1c22) : juce::Colour(0xff131519));
                 g.fillRoundedRectangle(r, 2.0f);
