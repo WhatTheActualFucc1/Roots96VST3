@@ -91,7 +91,6 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawRotarySlider(
     }
 
     if (premiumKnob.isValid()) {
-        // Fallback when roots96_knob_strip is not available
         const float angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
         g.saveState();
         g.addTransform(juce::AffineTransform::rotation(angle,
@@ -104,7 +103,7 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawRotarySlider(
 
     juce::LookAndFeel_V4::drawRotarySlider(g, x, y, width, height, sliderPos,
                                            rotaryStartAngle, rotaryEndAngle, slider);
-    juce::ignoreUnused(accentColour);
+    juce::ignoreUnused(slider);
 }
 
 void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawButtonBackground(
@@ -362,6 +361,7 @@ Roots96AudioProcessorEditor::Roots96AudioProcessorEditor(Roots96AudioProcessor& 
 Roots96AudioProcessorEditor::~Roots96AudioProcessorEditor() {
     stopTimer();
     savePresetDialog.reset();
+    irFileChooser.reset();
 
     presetBox.setLookAndFeel(nullptr);
     applyPresetButton.setLookAndFeel(nullptr);
@@ -387,7 +387,13 @@ bool Roots96AudioProcessorEditor::isToggleEffectParam(const juce::String& paramI
 
 juce::Colour Roots96AudioProcessorEditor::getBoostCharColour(const juce::String& charName,
                                                              juce::Colour fallback) const {
-    juce::ignoreUnused(charName);
+    const auto upper = charName.toUpperCase();
+    if (upper.contains("FUZZ"))
+        return juce::Colour(0xffe07b35);
+    if (upper.contains("PRECISION"))
+        return juce::Colour(0xff83c5d8);
+    if (upper.contains("BRUTAL"))
+        return juce::Colour(0xffe05a47);
     return fallback;
 }
 
@@ -549,7 +555,6 @@ void Roots96AudioProcessorEditor::buildPresetBar() {
     applyPresetButton.setButtonText("");
     applyPresetButton.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
     applyPresetButton.setColour(juce::TextButton::buttonOnColourId, juce::Colours::transparentBlack);
-    applyPresetButton.setAlpha(0.01f);
     applyPresetButton.onClick = [this]() {
         const int id = presetBox.getSelectedId();
         if (id > 0)
@@ -560,14 +565,12 @@ void Roots96AudioProcessorEditor::buildPresetBar() {
     savePresetButton.setButtonText("");
     savePresetButton.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
     savePresetButton.setColour(juce::TextButton::buttonOnColourId, juce::Colours::transparentBlack);
-    savePresetButton.setAlpha(0.01f);
     savePresetButton.onClick = [this]() { openSavePresetDialog(); };
     addAndMakeVisible(savePresetButton);
 
     deletePresetButton.setButtonText("");
     deletePresetButton.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
     deletePresetButton.setColour(juce::TextButton::buttonOnColourId, juce::Colours::transparentBlack);
-    deletePresetButton.setAlpha(0.01f);
     deletePresetButton.onClick = [this]() { deleteSelectedUserPreset(); };
     addAndMakeVisible(deletePresetButton);
 
@@ -615,6 +618,7 @@ void Roots96AudioProcessorEditor::applyPresetByIndex(int presetIndex) {
 
     auto applyValues = [&](int channelIdx, int boostEnIdx, int boostCharIdx, int atkStepIdx,
                            int wahEnIdx, int octEnIdx, int psEnIdx,
+                           int thallEnIdx, int boostFuzzIdx,
                            float inputTrim, float preampGain, float headroom, float grind,
                            float thump, float bite, float clank, float midRoar, float tight,
                            float ampSag, float air, float output,
@@ -630,6 +634,8 @@ void Roots96AudioProcessorEditor::applyPresetByIndex(int presetIndex) {
         setChoiceIndex("wah_en", wahEnIdx);
         setChoiceIndex("oct_en", octEnIdx);
         setChoiceIndex("ps_en", psEnIdx);
+        setChoiceIndex("thall_en", thallEnIdx);
+        setChoiceIndex("boost_fuzz", boostFuzzIdx);
 
         setParamValue("input_trim", inputTrim);
         setParamValue("preamp_gain", preampGain);
@@ -665,7 +671,7 @@ void Roots96AudioProcessorEditor::applyPresetByIndex(int presetIndex) {
     if (presetIndex < factoryCount) {
         const auto& pr = factory[static_cast<size_t>(presetIndex)];
         applyValues(pr.channelIdx, pr.boostEnIdx, pr.boostCharIdx, pr.atkStepIdx,
-                    pr.wahEnIdx, pr.octEnIdx, pr.psEnIdx,
+                    pr.wahEnIdx, pr.octEnIdx, pr.psEnIdx, pr.thallEnIdx, pr.boostFuzzIdx,
                     pr.inputTrim, pr.preampGain, pr.headroom, pr.grind,
                     pr.thump, pr.bite, pr.clank, pr.midRoar, pr.tight,
                     pr.ampSag, pr.air, pr.output,
@@ -674,15 +680,13 @@ void Roots96AudioProcessorEditor::applyPresetByIndex(int presetIndex) {
                     pr.boostDrv, pr.boostLvl, pr.boostTone,
                     pr.wahSens, pr.wahPeak, pr.wahMix,
                     pr.psSens, pr.psDepth);
-        setChoiceIndex("thall_en", pr.thallEnIdx);
-        setChoiceIndex("boost_fuzz", pr.boostFuzzIdx);
     } else {
         const size_t userIdx = static_cast<size_t>(presetIndex - factoryCount);
         if (userIdx >= userPresets.size())
             return;
         const auto& pr = userPresets[userIdx];
         applyValues(pr.channelIdx, pr.boostEnIdx, pr.boostCharIdx, pr.atkStepIdx,
-                    pr.wahEnIdx, pr.octEnIdx, pr.psEnIdx,
+                    pr.wahEnIdx, pr.octEnIdx, pr.psEnIdx, pr.thallEnIdx, pr.boostFuzzIdx,
                     pr.inputTrim, pr.preampGain, pr.headroom, pr.grind,
                     pr.thump, pr.bite, pr.clank, pr.midRoar, pr.tight,
                     pr.ampSag, pr.air, pr.output,
@@ -691,8 +695,6 @@ void Roots96AudioProcessorEditor::applyPresetByIndex(int presetIndex) {
                     pr.boostDrv, pr.boostLvl, pr.boostTone,
                     pr.wahSens, pr.wahPeak, pr.wahMix,
                     pr.psSens, pr.psDepth);
-        setChoiceIndex("thall_en", pr.thallEnIdx);
-        setChoiceIndex("boost_fuzz", pr.boostFuzzIdx);
     }
 
     repaint();
@@ -779,6 +781,7 @@ void Roots96AudioProcessorEditor::openSavePresetDialog() {
                 safeThis->refreshPresetBox(newId);
             }
 
+            safeThis->savePresetDialog->exitModalState(result);
             safeThis->savePresetDialog.reset();
         }), true);
 }
@@ -884,6 +887,7 @@ void Roots96AudioProcessorEditor::timerCallback() {
                 choice.combo->setSelectedItemIndex(desired, juce::dontSendNotification);
         }
     }
+
     bool needsRepaint = false;
     if (chIdx != lastChannelIndex || pwr != lastPowerState || thallOn != lastThallState) {
         lastChannelIndex = chIdx;
@@ -949,9 +953,9 @@ juce::Colour Roots96AudioProcessorEditor::getChannelColour(int channelIndex,
 void Roots96AudioProcessorEditor::loadSprites() {
     backgroundSprite   = loadFirstValidImage({ "roots96_panel_bg_png", "roots96_panel_bg" });
     geminiChassisSprite = loadFirstValidImage({ "roots96_gemini_full_chassis_reference_png",
-                                                          "roots96_gemini_full_chassis_reference" });
+                                                 "roots96_gemini_full_chassis_reference" });
     sharedControlStripSprite() = loadFirstValidImage({ "roots96_gemini_control_strip_png",
-                                                          "roots96_gemini_control_strip" });
+                                                        "roots96_gemini_control_strip" });
     plateBgSprite      = loadFirstValidImage({ "roots96_plate_bg_png", "roots96_plate_bg" });
     plateDarkBgSprite  = loadFirstValidImage({ "roots96_plate_dark_bg_png", "roots96_plate_dark_bg" });
     logoSprite         = loadFirstValidImage({ "logo_strip_png", "roots96_logo_strip_png" });
@@ -970,31 +974,39 @@ void Roots96AudioProcessorEditor::loadSprites() {
     toggleSprite = loadFirstValidImage({ "roots96_btn_md_strip_png", "btn_md_strip_png" });
 
     premiumKnobSprite = loadImageFromBinary("knob_black_gold_large_png");
-    vuGlassSprite = loadFirstValidImage({ "vu_glass_png" });
+    vuGlassSprite  = loadFirstValidImage({ "vu_glass_png" });
     vuNeedleSprite = loadFirstValidImage({ "vu_needle_png" });
-    vuDialSprite = loadFirstValidImage({ "vu_dial_png" });
-    vuFrameSprite = loadFirstValidImage({ "vu_frame_png" });
+    vuDialSprite   = loadFirstValidImage({ "vu_dial_png" });
+    vuFrameSprite  = loadFirstValidImage({ "vu_frame_png" });
+
     const std::array<const char*, 8> ledNames {{
-        "led_amber1_png",       // 0: amber ON
-        "led_red_dark1_png",    // 1: dark/OFF fallback
-        "led_red1_png",         // 2: red ON
-        "led_blue_dark1_png",   // 3: blue OFF
-        "led_blue1_png",        // 4: blue ON
-        "led_amber_dark1_png",  // 5: amber OFF
-        "led_orange1_png",      // 6: orange ON
-        "led_orange_dark1_png"  // 7: orange OFF
+        "led_amber1_png",
+        "led_red_dark1_png",
+        "led_red1_png",
+        "led_blue_dark1_png",
+        "led_blue1_png",
+        "led_amber_dark1_png",
+        "led_orange1_png",
+        "led_orange_dark1_png"
     }};
-    for (size_t i = 0; i < ledNames.size(); ++i) geminiLedSprites[i] = loadFirstValidImage({ ledNames[i] });
-    const std::array<const char*, 4> toggleNames {{ "toggle_large_up_png", "toggle_round_up_png",
-        "toggle_small_down_png", "toggle_large_down_png" }};
-    for (size_t i = 0; i < toggleNames.size(); ++i) geminiToggleSprites[i] = loadFirstValidImage({ toggleNames[i] });
+    for (size_t i = 0; i < ledNames.size(); ++i)
+        geminiLedSprites[i] = loadFirstValidImage({ ledNames[i] });
+
+    const std::array<const char*, 4> toggleNames {{
+        "toggle_large_up_png", "toggle_round_up_png",
+        "toggle_small_down_png", "toggle_large_down_png"
+    }};
+    for (size_t i = 0; i < toggleNames.size(); ++i)
+        geminiToggleSprites[i] = loadFirstValidImage({ toggleNames[i] });
+
     const std::array<const char*, 4> buttonNames {{
-        "button_orange_large1_png", // 0: orange ON state
-        "button_steel_small_png",   // 1: steel OFF / bypass state
-        "button_steel_small_png",   // 2: steel small
-        "button_orange_large1_png"  // 3: orange large
+        "button_orange_large1_png",
+        "button_steel_small_png",
+        "button_steel_small_png",
+        "button_orange_large1_png"
     }};
-    for (size_t i = 0; i < buttonNames.size(); ++i) geminiButtonSprites[i] = loadFirstValidImage({ buttonNames[i] });
+    for (size_t i = 0; i < buttonNames.size(); ++i)
+        geminiButtonSprites[i] = loadFirstValidImage({ buttonNames[i] });
 
     if (knobSprite.isValid() || toggleSprite.isValid() || premiumKnobSprite.isValid()) {
         spriteLookAndFeel = std::make_unique<SpriteLookAndFeel>(knobSprite, toggleSprite, premiumKnobSprite);
@@ -1250,11 +1262,14 @@ void Roots96AudioProcessorEditor::openIrFileDialog() {
 
     const auto chooserFlags = juce::FileBrowserComponent::openMode
                             | juce::FileBrowserComponent::canSelectFiles;
-    irFileChooser->launchAsync(chooserFlags, [this](const juce::FileChooser& fc) {
+    juce::Component::SafePointer<Roots96AudioProcessorEditor> safeThis(this);
+    irFileChooser->launchAsync(chooserFlags, [safeThis](const juce::FileChooser& fc) {
+        if (safeThis == nullptr)
+            return;
         const auto result = fc.getResult();
         if (result.existsAsFile()) {
-            audioProcessor.loadImpulseResponse(result);
-            repaint();
+            safeThis->audioProcessor.loadImpulseResponse(result);
+            safeThis->repaint();
         }
     });
 }
@@ -1470,7 +1485,8 @@ void Roots96AudioProcessorEditor::mouseDown(const juce::MouseEvent& event) {
         } else {
             const int nextIdx = (slot.combo->getSelectedItemIndex() + 1) % numItems;
             slot.combo->setSelectedItemIndex(nextIdx, juce::sendNotificationSync);
-            setChoiceIndex(paramId.toRawUTF8(), nextIdx);
+            if (paramId != "channel" && paramId != "boost_char")
+                setChoiceIndex(paramId.toRawUTF8(), nextIdx);
             repaint();
         }
         return;
@@ -1498,7 +1514,6 @@ void Roots96AudioProcessorEditor::drawToggleSwitch(juce::Graphics& g,
                                         bounds.getCentreY() - swSize * 0.5f,
                                         swSize, swSize);
 
-    // toggle_round_up.png (index 1) for ON, toggle_large_up.png (index 0) for OFF (no rotation)
     const auto& toggleSpriteToDraw = isOn ? geminiToggleSprites[1] : geminiToggleSprites[0];
     if (toggleSpriteToDraw.isValid()) {
         g.drawImage(toggleSpriteToDraw, swRect, juce::RectanglePlacement::centred);
@@ -1883,10 +1898,8 @@ void Roots96AudioProcessorEditor::paintChaosDrawer(juce::Graphics& g, juce::Colo
 }
 
 void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
-    // Deep dark fill behind chassis to eliminate any black-bar artefacts on resize
     g.fillAll(juce::Colour(0xff0d0e11));
 
-    // Single source of truth for the fitted chassis rectangle (matches resized())
     auto chassisBounds = getLocalBounds();
     if (geminiChassisSprite.isValid() && geminiChassisSprite.getHeight() > 0) {
         const float chassisAspect = static_cast<float>(geminiChassisSprite.getWidth())
@@ -1926,6 +1939,7 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     const bool powerOn = (!toggles.empty() && toggles[0].button)
                              ? toggles[0].button->getToggleState()
                              : true;
+
     auto drawInnerButtonRing = [&](const juce::Rectangle<float>& circle,
                                    float diam,
                                    bool active,
@@ -1945,17 +1959,14 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
         juce::Graphics::ScopedSaveState clipState(g);
         g.reduceClipRegion(circle.reduced(diam * 0.07f).toNearestInt());
 
-        // Inner soft glow along the ring
         g.setColour(ringCol.withAlpha(0.32f));
         g.fillEllipse(circle.getCentreX() - outerR * 1.12f,
                       circle.getCentreY() - outerR * 1.12f,
                       outerR * 2.24f, outerR * 2.24f);
 
-        // Bright saturated ring body
         g.setColour(ringCol.withAlpha(1.0f));
         g.fillPath(ringPath);
 
-        // Crisp hot highlight core on the ring
         g.setColour(ringCol.brighter(0.65f).withAlpha(0.92f));
         g.drawEllipse(circle.getCentreX() - (outerR + innerR) * 0.5f,
                       circle.getCentreY() - (outerR + innerR) * 0.5f,
@@ -2003,7 +2014,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     };
 
     if (!headBannerRect.isEmpty()) {
-
         if (!overChassis) {
             drawDarkWoodPlate(headBannerRect, 0.55f, rageMode ? 0.55f : 0.35f);
             g.setColour(juce::Colour(0xcc000000));
@@ -2046,21 +2056,18 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                              juce::Justification::centred, 1);
         }
 
-                if (!presetPanelRect.isEmpty()
+        if (!presetPanelRect.isEmpty()
             && (!irActive || !presetPanelRect.intersects(irDrawerRect))
             && (!chaosActive || !presetPanelRect.intersects(chaosDrawerRect))) {
-            // Preset label & glow state matching amplifier power
             g.setColour(powerOn ? juce::Colour(0xffe07b35) : juce::Colour(0xff787c84));
             g.setFont(Roots96Ui::makePanelFont(8.5f * uiScale, true));
             g.drawText("PRESET", presetBox.getX(), presetBox.getY() - juce::roundToInt(13.0f * uiScale),
                        presetBox.getWidth(), juce::roundToInt(12.0f * uiScale), juce::Justification::centred);
 
-            // Subtle orange or dim grey frame around presetBox
             const auto cb = presetBox.getBounds().toFloat().expanded(1.5f);
             g.setColour(powerOn ? juce::Colour(0xffe07b35).withAlpha(0.75f) : juce::Colour(0xff52565e));
             g.drawRoundedRectangle(cb, 2.5f, powerOn ? 1.5f : 1.0f);
 
-            // Draw round LOAD / SAVE / DEL sprites underneath presetBox with 1:1 / non-stretched aspect
             const auto& btnSprite = geminiButtonSprites[1];
             auto drawPresetSpriteBtn = [&](const juce::TextButton& btn, const juce::String& text) {
                 const auto r = btn.getBounds().toFloat();
@@ -2095,8 +2102,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             g.setColour(juce::Colour(0x24ffffff));
             g.drawRect(stripBarRect.toFloat(), 1.0f);
         }
-
-
 
         auto drawCenteredEffectToggle = [&](const juce::Rectangle<float>& r,
                                             const juce::String& label,
@@ -2295,7 +2300,6 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     drawSection(preampSectionRect, "01 // PREAMP & VOICING", 0.66f);
     drawSection(dynamicsSectionRect, "02 // DYNAMICS, AUTO-WAH & DYNAMIC PITCH", 0.68f);
 
-    // Draw knob labels centered strictly above each knob cell
     g.setFont(Roots96Ui::makePanelFont(8.5f * uiScale, true));
     for (const auto& k : knobs) {
         if ((irActive && k.bounds.intersects(irDrawerRect))
@@ -2337,7 +2341,6 @@ void Roots96AudioProcessorEditor::resized() {
         }
     }
 
-    // Normalized rect helper mapped directly to the rendered chassis image
     auto normRect = [&](float nx, float ny, float nw, float nh) {
         return juce::Rectangle<int>(
             chassisBounds.getX() + juce::roundToInt(chassisBounds.getWidth() * nx),
@@ -2348,13 +2351,11 @@ void Roots96AudioProcessorEditor::resized() {
 
     const float uiScale = juce::jlimit(0.65f, 1.6f, static_cast<float>(chassisBounds.getWidth()) / 1360.0f);
 
-    // 4 main horizontal rack units matching the chassis render inside the rack ears
     headBannerRect      = normRect(0.068f, 0.042f, 0.864f, 0.292f);
     stripBarRect        = normRect(0.068f, 0.334f, 0.864f, 0.112f);
     preampSectionRect   = normRect(0.068f, 0.446f, 0.864f, 0.248f);
     dynamicsSectionRect = normRect(0.068f, 0.702f, 0.864f, 0.256f);
 
-    // Head banner inner elements (centered on the chassis plates)
     headBadgeRect   = normRect(0.352f, 0.088f, 0.190f, 0.145f);
     presetPanelRect = normRect(0.558f, 0.088f, 0.260f, 0.145f);
     if (!toggles.empty())
@@ -2379,11 +2380,9 @@ void Roots96AudioProcessorEditor::resized() {
     savePresetButton.setBounds(btnLeft + stepX, btnY, btnDiam, btnDiam);
     deletePresetButton.setBounds(btnLeft + stepX * 2, btnY, btnDiam, btnDiam);
 
-    // Strip bar inner controls aligned horizontally & vertically with the chassis reference
     auto stripInner = stripBarRect.reduced(juce::roundToInt(8.0f * uiScale),
                                            juce::roundToInt(3.0f * uiScale));
 
-    // Right-side circular buttons (CHAOS + CAB IR) positioned on their chassis mounts
     const int rightBtnDiam = juce::jlimit(24,
                                           juce::jmax(24, stripInner.getHeight() - juce::roundToInt(4.0f * uiScale)),
                                           juce::roundToInt(34.0f * uiScale));
@@ -2394,7 +2393,6 @@ void Roots96AudioProcessorEditor::resized() {
     irButtonRect    = juce::Rectangle<int>(cabIrX, rightBtnY, rightBtnDiam, rightBtnDiam);
     chaosButtonRect = juce::Rectangle<int>(chaosX, rightBtnY, rightBtnDiam, rightBtnDiam);
 
-    // Left area before CHAOS button: left controls (CHANNEL..ATK) + 3 toggles (WAH, OCT, PITCH)
     const int leftAreaRight = chaosX - juce::roundToInt(14.0f * uiScale);
     const int leftAreaX = stripInner.getX() + juce::roundToInt(4.0f * uiScale);
     const int leftAreaW = juce::jmax(1, leftAreaRight - leftAreaX);
@@ -2415,7 +2413,6 @@ void Roots96AudioProcessorEditor::resized() {
         const int dynCount = static_cast<int>(dynIndices.size());
         const int leftCount = static_cast<int>(leftIndices.size());
 
-        // Allocate ~36% of leftAreaW to the 3 toggle switches and ~64% to CHANNEL/BOOST/BOOST MODE/ATK
         const int dynTotalW = (dynCount > 0)
             ? juce::roundToInt(static_cast<float>(leftAreaW) * 0.36f)
             : 0;
