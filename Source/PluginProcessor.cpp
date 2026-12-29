@@ -1,4 +1,7 @@
 #include "PluginProcessor.h"
+#if ROOTS96_HAS_BINARY_ASSETS
+#include <BinaryData.h>
+#endif
 #include "PluginEditor.h"
 #include <algorithm>
 #include <cmath>
@@ -65,6 +68,14 @@ Roots96AudioProcessor::Roots96AudioProcessor()
 #endif
                          ),
       apvts(*this, nullptr, "Parameters", buildParameterLayout()) {
+#if ROOTS96_HAS_BINARY_ASSETS
+    // Load the bundled cabinet IR for every fresh plugin instance.
+    // User-loaded IRs can still replace it through loadImpulseResponse().
+    loadImpulseResponseFromMemory(
+        Roots96BinaryData::roots96_default_ir_wav,
+        Roots96BinaryData::roots96_default_ir_wavSize,
+        "roots96_default_ir.wav");
+#endif
 }
 
 Roots96AudioProcessor::~Roots96AudioProcessor() = default;
@@ -309,15 +320,32 @@ void Roots96AudioProcessor::loadImpulseResponse(const juce::File& file) {
     juce::AudioFormatManager fm;
     fm.registerBasicFormats();
     std::unique_ptr<juce::AudioFormatReader> reader(fm.createReaderFor(file));
-    if (reader == nullptr)
+    if (reader != nullptr)
+        loadImpulseResponseFromReader(*reader, file.getFileName());
+}
+
+void Roots96AudioProcessor::loadImpulseResponseFromMemory(
+    const void* data, int dataSize, const juce::String& displayName) {
+    if (data == nullptr || dataSize <= 0)
         return;
 
-    const int numSamples = static_cast<int>(juce::jmin<juce::int64>(reader->lengthInSamples, 65536));
+    juce::AudioFormatManager fm;
+    fm.registerBasicFormats();
+    auto stream = std::make_unique<juce::MemoryInputStream>(data, static_cast<size_t>(dataSize), false);
+    std::unique_ptr<juce::AudioFormatReader> reader(fm.createReaderFor(std::move(stream)));
+    if (reader != nullptr)
+        loadImpulseResponseFromReader(*reader, displayName);
+}
+
+void Roots96AudioProcessor::loadImpulseResponseFromReader(
+    juce::AudioFormatReader& reader, const juce::String& displayName) {
+    const int numSamples = static_cast<int>(juce::jmin<juce::int64>(reader.lengthInSamples, 65536));
     if (numSamples <= 0)
         return;
 
-    juce::AudioBuffer<float> temp(juce::jmax(1, static_cast<int>(reader->numChannels)), numSamples);
-    reader->read(&temp, 0, numSamples, 0, true, true);
+    juce::AudioBuffer<float> temp(juce::jmax(1, static_cast<int>(reader.numChannels)), numSamples);
+    if (!reader.read(&temp, 0, numSamples, 0, true, true))
+        return;
 
     float peak = 0.0001f;
     for (int ch = 0; ch < temp.getNumChannels(); ++ch) {
@@ -339,7 +367,7 @@ void Roots96AudioProcessor::loadImpulseResponse(const juce::File& file) {
             irBufferR[static_cast<size_t>(i)] = rSrc[i] * norm;
         }
         irReadPos = 0;
-        currentIrName = file.getFileName();
+        currentIrName = displayName;
         irLoaded.store(true, std::memory_order_release);
     }
 

@@ -103,6 +103,8 @@ private:
     void applyChaosStage(juce::AudioBuffer<float>& buffer);
     void applyIrStage(juce::AudioBuffer<float>& buffer);
     void applyPostFxStage(juce::AudioBuffer<float>& buffer);
+    void loadImpulseResponseFromMemory(const void* data, int dataSize, const juce::String& displayName);
+    void loadImpulseResponseFromReader(juce::AudioFormatReader& reader, const juce::String& displayName);
 
     double currentSampleRate = 48000.0;
     int currentBlockSize = 512;
