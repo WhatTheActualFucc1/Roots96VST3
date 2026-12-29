@@ -103,13 +103,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout buildParameterLayout() {
     add010("ps_depth", "PITCH DEPTH", 6.5f);
 
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{"channel", 1}, "CHANNEL", juce::StringArray{"JUNGLE", "RAGE"}, 0));
+        juce::ParameterID{"channel", 1}, "CHANNEL",
+        juce::StringArray{"JUNGLE", "RAGE", "THALL"}, 0));
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"boost_en", 1}, "BOOST", juce::StringArray{"OFF", "ON"}, 1));
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"boost_char", 1}, "BOOST CHARACTER",
-        juce::StringArray{"TUBE SCREAMER", "GRIND BOOSTER", "BRUTAL BOOST", "PRECISION DRIVE"}, 3));
-    // New modes are separate parameters so existing channel/boost choice IDs remain compatible.
+        juce::StringArray{"TUBE SCREAMER", "GRIND BOOSTER", "BRUTAL BOOST", "PRECISION DRIVE", "FAT FUZZ"}, 3));
+    // Legacy/compat parameters kept for saved states and preset sync.
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"thall_en", 1}, "THALL CHANNEL", juce::StringArray{"OFF", "ON"}, 0));
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
@@ -172,7 +173,9 @@ Roots96AudioProcessor::Roots96AudioProcessor()
     : AudioProcessor(BusesProperties()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts(*this, nullptr, "ROOTS96_STATE", createParameterLayout()) {}
+      apvts(*this, nullptr, "ROOTS96_STATE", createParameterLayout()) {
+    loadEmbeddedImpulseResponse();
+}
 
 juce::AudioProcessorValueTreeState::ParameterLayout Roots96AudioProcessor::createParameterLayout() {
     return buildParameterLayout();
@@ -237,7 +240,7 @@ void Roots96AudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     if (savedIr.existsAsFile()) {
         if (!loadImpulseResponse(savedIr))
             loadEmbeddedImpulseResponse();
-    } else {
+    } else if (!irLoaded.load()) {
         loadEmbeddedImpulseResponse();
     }
 }
@@ -305,7 +308,6 @@ bool Roots96AudioProcessor::loadImpulseResponse(const juce::File& file) {
     irLoaded.store(true);
     return true;
 }
-
 
 bool Roots96AudioProcessor::loadEmbeddedImpulseResponse() {
 #if ROOTS96_HAS_BINARY_ASSETS
@@ -618,17 +620,18 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     const float gateRelMs   = 10.0f + loadF("gate_rel", 2.5f) * 49.0f;
     const float p19_db      = -24.0f + loadF("output", 5.5f) * 3.0f;
 
-    const int channelIdx    = static_cast<int>(std::lround(loadF("channel", 0.0f)));
-    const bool thallOn      = loadF("thall_en", 0.0f) >= 0.5f;
-    const bool boostOn      = loadF("boost_en", 1.0f) >= 0.5f;
-    const bool boostFuzzOn  = loadF("boost_fuzz", 0.0f) >= 0.5f;
-    const int boostMode     = static_cast<int>(std::lround(loadF("boost_char", 3.0f)));
-    const float boostDrive  = juce::jlimit(0.0f, 1.0f, loadF("boost_drv", 4.0f) * 0.1f);
-    const float boostLevel  = db2lin(loadF("boost_lvl", 4.5f) * 1.8f);
-    const float boostTone   = juce::jlimit(0.0f, 1.0f, loadF("boost_tone", 5.5f) * 0.1f);
-    const float sagAmount   = juce::jlimit(0.0f, 1.0f, loadF("amp_sag", 4.5f) * 0.1f);
-    const float airAmount   = juce::jlimit(0.0f, 1.0f, loadF("air", 4.5f) * 0.1f);
-    const int atkStep       = juce::jlimit(0, 5, static_cast<int>(std::lround(loadF("atk_step", 2.0f))));
+    const int channelIdx      = static_cast<int>(std::lround(loadF("channel", 0.0f)));
+    const bool thallLegacyOn  = loadF("thall_en", 0.0f) >= 0.5f;
+    const bool thallOn        = (channelIdx == 2) || thallLegacyOn;
+    const bool boostOn        = loadF("boost_en", 1.0f) >= 0.5f;
+    const int boostMode       = static_cast<int>(std::lround(loadF("boost_char", 3.0f)));
+    const bool boostFuzzOn    = (boostMode == 4) || (loadF("boost_fuzz", 0.0f) >= 0.5f);
+    const float boostDrive    = juce::jlimit(0.0f, 1.0f, loadF("boost_drv", 4.0f) * 0.1f);
+    const float boostLevel    = db2lin(loadF("boost_lvl", 4.5f) * 1.8f);
+    const float boostTone     = juce::jlimit(0.0f, 1.0f, loadF("boost_tone", 5.5f) * 0.1f);
+    const float sagAmount     = juce::jlimit(0.0f, 1.0f, loadF("amp_sag", 4.5f) * 0.1f);
+    const float airAmount     = juce::jlimit(0.0f, 1.0f, loadF("air", 4.5f) * 0.1f);
+    const int atkStep         = juce::jlimit(0, 5, static_cast<int>(std::lround(loadF("atk_step", 2.0f))));
 
     const bool wahOn        = loadF("wah_en", 0.0f) >= 0.5f;
     const float wahSens     = juce::jlimit(0.0f, 1.0f, loadF("wah_sens", 6.5f) * 0.1f);
@@ -669,7 +672,6 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     const float boostMidC  = std::exp(-2.0f * kPi * 900.0f / sr);
     const float boostHighC = std::exp(-2.0f * kPi * 3500.0f / sr);
 
-    // THALL channel: controlled sub removal, low-mid focus and pick-attack extraction.
     const float thallLowC       = std::exp(-2.0f * kPi * 78.0f / sr);
     const float thallMidC       = std::exp(-2.0f * kPi * 210.0f / sr);
     const float thallAttackLoC  = std::exp(-2.0f * kPi * 1050.0f / sr);
@@ -823,8 +825,6 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
                 x = x * (1.0f - wahMix) + wahOut * wahMix;
             }
 
-            // FAT FUZZ is an independent effect: its own switch must work even
-            // when the conventional BOOST section is bypassed.
             if (boostOn || boostFuzzOn) {
                 const float dryB = x;
                 st.boostLow  = st.boostLow * boostLowC + x * (1.0f - boostLowC);
@@ -838,14 +838,12 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
                     shape = x - st.boostLow * 0.40f + (st.boostHigh - st.boostMid) * 0.25f;
                 else if (boostMode == 2)
                     shape = x - st.boostLow * 0.75f + (st.boostHigh - st.boostMid) * 0.40f;
-                else
+                else if (boostMode == 3)
                     shape = (x - st.boostLow * 0.92f) + (st.boostHigh - st.boostMid) * (0.25f + boostTone * 0.45f);
+                else
+                    shape = x - st.boostLow * 0.55f + (st.boostMid - st.boostLow) * 0.35f;
 
                 if (boostFuzzOn) {
-                    // FAT FUZZ MkIII: split-band stoner fuzz with a deliberately
-                    // unstable low-end dirt path. The low band is saturated separately
-                    // so the bass turns woolly and ragged instead of merely adding
-                    // more broadband distortion to the whole guitar signal.
                     const float fuzzDrive = 12.0f + boostDrive * 22.0f;
                     const float pre = shape * fuzzDrive;
                     const float hard = juce::jlimit(-1.0f, 1.0f, pre * 1.35f);
@@ -854,8 +852,6 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
                                      + std::tanh((pre - 0.18f) * 2.1f) * 0.18f;
                     const float octaveGrind = std::tanh(std::abs(pre) * 2.0f) * (pre >= 0.0f ? 1.0f : -1.0f);
 
-                    // boostLow is the existing ~190 Hz low-pass; boostMid lets us
-                    // separate the bass body from the low-mid growl without new state.
                     const float fuzzBass = st.boostLow;
                     const float fuzzLowMid = st.boostMid - st.boostLow;
                     const float bassRound = std::tanh(fuzzBass * (13.0f + boostDrive * 8.0f));
@@ -871,7 +867,6 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
                                         + octaveGrind * 0.08f + lowGrind * 0.55f
                                         + highRasp * (0.06f + boostTone * 0.12f);
                     const float fuzzOut = std::tanh(fuzzBus * 2.55f) * boostLevel * 0.96f;
-                    // Almost fully wet: preserve only a trace of pick attack.
                     x = dryB * 0.045f + fuzzOut * 0.955f;
                 } else if (boostOn) {
                     const float boosted = boostSat(shape, boostMode, driveAmount, boostTone) * boostLevel;
@@ -889,9 +884,6 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             float rageX = rageSat(x * rageDrive);
             rageX = rageSat(rageX * 1.25f);
 
-            // THALL MkII: original extreme modern-metal preamp voicing.
-            // Tight pre-EQ, transient/pick emphasis, three nonlinear gain stages,
-            // and a controlled low-mid grind layer. No borrowed circuit/code.
             st.thallLow = st.thallLow * thallLowC + x * (1.0f - thallLowC);
             st.thallMid = st.thallMid * thallMidC + x * (1.0f - thallMidC);
             st.thallAttackLo = st.thallAttackLo * thallAttackLoC + x * (1.0f - thallAttackLoC);
@@ -991,6 +983,16 @@ void Roots96AudioProcessor::setStateInformation(const void* data, int sizeInByte
     if (xml != nullptr && xml->hasTagName(apvts.state.getType())) {
         auto vt = juce::ValueTree::fromXml(*xml);
         apvts.replaceState(vt);
+
+        if (auto* chParam = dynamic_cast<juce::AudioParameterChoice*>(apvts.getParameter("channel"))) {
+            if (chParam->getIndex() == 2) {
+                if (auto* thallParam = dynamic_cast<juce::AudioParameterChoice*>(apvts.getParameter("thall_en"))) {
+                    const float norm = thallParam->convertTo0to1(1.0f);
+                    thallParam->setValueNotifyingHost(norm);
+                }
+            }
+        }
+
         const juce::String irPath = vt.getProperty("ir_file_path", "").toString();
         if (irPath.isNotEmpty()) {
             const juce::File f(irPath);
@@ -1000,7 +1002,7 @@ void Roots96AudioProcessor::setStateInformation(const void* data, int sizeInByte
             } else {
                 loadEmbeddedImpulseResponse();
             }
-        } else {
+        } else if (!irLoaded.load()) {
             loadEmbeddedImpulseResponse();
         }
     }
@@ -1009,3 +1011,328 @@ void Roots96AudioProcessor::setStateInformation(const void* data, int sizeInByte
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {
     return new Roots96AudioProcessor();
 }
+```[cite: 9]
+
+---
+
+### 3. `Source/PluginEditor.h`
+
+```cpp
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_extra/juce_gui_extra.h>
+#include <array>
+#include <memory>
+#include <vector>
+
+#include "PluginProcessor.h"
+
+namespace Roots96Ui {
+juce::Font makePanelFont(float height, bool bold = false);
+juce::Font makeBadgeFont(float height);
+juce::Image extractStripFrame(const juce::Image& strip, int frameIndex, int totalFrames = 0);
+} // namespace Roots96Ui
+
+class Roots96AudioProcessorEditor : public juce::AudioProcessorEditor,
+                                     public juce::Timer,
+                                     public juce::FileDragAndDropTarget {
+public:
+    struct FactoryPreset {
+        const char* name;
+        int channelIdx;
+        int boostEnIdx;
+        int boostCharIdx;
+        int atkStepIdx;
+        int wahEnIdx;
+        int octEnIdx;
+        int psEnIdx;
+        int thallEnIdx;
+        int boostFuzzIdx;
+
+        float inputTrim;
+        float preampGain;
+        float headroom;
+        float grind;
+        float thump;
+        float bite;
+        float clank;
+        float midRoar;
+        float tight;
+        float ampSag;
+        float air;
+        float output;
+
+        float bass;
+        float mid;
+        float treble;
+        float presence;
+        float lowMidCut;
+        float gateThr;
+        float gateRel;
+
+        float boostDrv;
+        float boostLvl;
+        float boostTone;
+        float wahSens;
+        float wahPeak;
+        float wahMix;
+        float psSens;
+        float psDepth;
+    };
+
+    struct ChaosPreset {
+        const char* name;
+        float panic;
+        float chaos;
+        float speed;
+        float rise;
+        int octave;
+        float dryWet;
+        float outputDb;
+        bool enabled;
+    };
+
+    explicit Roots96AudioProcessorEditor(Roots96AudioProcessor& p);
+    ~Roots96AudioProcessorEditor() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void mouseDown(const juce::MouseEvent& event) override;
+    void mouseUp(const juce::MouseEvent& event) override;
+    void timerCallback() override;
+
+    bool isInterestedInFileDrag(const juce::StringArray& files) override;
+    void filesDropped(const juce::StringArray& files, int x, int y) override;
+
+private:
+    struct UserPreset {
+        juce::String name;
+        int channelIdx = 0;
+        int boostEnIdx = 1;
+        int boostCharIdx = 3;
+        int atkStepIdx = 2;
+        int wahEnIdx = 0;
+        int octEnIdx = 0;
+        int psEnIdx = 0;
+        int thallEnIdx = 0;
+        int boostFuzzIdx = 0;
+
+        float inputTrim = 5.0f;
+        float preampGain = 6.5f;
+        float headroom = 4.5f;
+        float grind = 6.5f;
+        float thump = 6.0f;
+        float bite = 5.5f;
+        float clank = 5.0f;
+        float midRoar = 4.5f;
+        float tight = 5.5f;
+        float ampSag = 4.5f;
+        float air = 4.5f;
+        float output = 5.5f;
+
+        float bass = 6.0f;
+        float mid = 4.0f;
+        float treble = 6.0f;
+        float presence = 6.0f;
+        float lowMidCut = 5.5f;
+        float gateThr = 3.5f;
+        float gateRel = 2.5f;
+
+        float boostDrv = 4.0f;
+        float boostLvl = 4.5f;
+        float boostTone = 5.5f;
+        float wahSens = 6.5f;
+        float wahPeak = 7.0f;
+        float wahMix = 8.0f;
+        float psSens = 7.0f;
+        float psDepth = 6.5f;
+    };
+
+    class SpriteLookAndFeel : public juce::LookAndFeel_V4 {
+    public:
+        SpriteLookAndFeel(juce::Image knobStrip, juce::Image buttonStrip);
+
+        void setAccentColour(juce::Colour c) noexcept { accentColour = c; }
+        void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
+                              float sliderPos, float rotaryStartAngle, float rotaryEndAngle,
+                              juce::Slider& slider) override;
+        void drawButtonBackground(juce::Graphics& g, juce::Button& button,
+                                  const juce::Colour& backgroundColour,
+                                  bool shouldDrawButtonAsHighlighted,
+                                  bool shouldDrawButtonAsDown) override;
+        void drawButtonText(juce::Graphics& g, juce::TextButton& button,
+                            bool shouldDrawButtonAsHighlighted,
+                            bool shouldDrawButtonAsDown) override;
+
+    private:
+        juce::Image knobStrip;
+        juce::Image buttonStrip;
+        juce::Colour accentColour { 0xffe0b84c };
+    };
+
+    struct KnobSlot {
+        juce::String paramId;
+        juce::String label;
+        std::unique_ptr<juce::Slider> slider;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
+        juce::Rectangle<int> bounds;
+    };
+
+    struct ChoiceSlot {
+        juce::String paramId;
+        juce::String label;
+        std::unique_ptr<juce::ComboBox> combo;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment;
+        juce::Rectangle<int> bounds;
+    };
+
+    struct ToggleSlot {
+        juce::String paramId;
+        juce::String label;
+        std::unique_ptr<juce::ToggleButton> button;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attachment;
+        juce::Rectangle<int> bounds;
+    };
+
+    struct IrKnob {
+        const char* paramId;
+        const char* label;
+        std::unique_ptr<juce::Slider> slider;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
+        juce::Rectangle<int> bounds;
+    };
+
+    struct ChaosKnob {
+        const char* paramId;
+        const char* label;
+        float minVal;
+        float maxVal;
+        float defaultVal;
+        std::unique_ptr<juce::Slider> slider;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
+        juce::Rectangle<int> bounds;
+    };
+
+    Roots96AudioProcessor& audioProcessor;
+
+    std::vector<KnobSlot> knobs;
+    std::vector<ChoiceSlot> choices;
+    std::vector<ToggleSlot> toggles;
+    std::vector<IrKnob> irKnobs;
+    std::vector<ChaosKnob> chaosKnobs;
+    std::vector<UserPreset> userPresets;
+
+    juce::ComboBox presetBox;
+    juce::TextButton applyPresetButton;
+    juce::TextButton savePresetButton;
+    juce::TextButton deletePresetButton;
+    std::unique_ptr<juce::AlertWindow> savePresetDialog;
+
+    juce::Rectangle<int> headBannerRect;
+    juce::Rectangle<int> headBadgeRect;
+    juce::Rectangle<int> presetPanelRect;
+    juce::Rectangle<int> stripBarRect;
+    juce::Rectangle<int> preampSectionRect;
+    juce::Rectangle<int> dynamicsSectionRect;
+
+    // Правая шторка: IR Cabinet Loader
+    bool irDrawerOpen = false;
+    float irDrawerProgress = 0.0f;
+    juce::Rectangle<int> irButtonRect;
+    juce::Rectangle<int> irDrawerRect;
+    juce::Rectangle<int> irCloseRect;
+    juce::Rectangle<int> irEnableRect;
+    juce::Rectangle<int> irLoadRect;
+    juce::Rectangle<int> irClearRect;
+    std::unique_ptr<juce::FileChooser> irFileChooser;
+
+    // Левая шторка: ROOTS CHAOS + TUNER
+    bool chaosDrawerOpen = false;
+    float chaosDrawerProgress = 0.0f;
+    int chaosDrawerTab = 0; // 0 = CHAOS, 1 = TUNER
+    bool chaosMomentaryMode = false;
+    bool chaosMomOctActive = false;
+    bool chaosMomPwrActive = false;
+    int chaosPresetIndex = 0;
+    int tunerRefIdx = 1; // 0 = 432, 1 = 440, 2 = 442
+    float detectedHz = 0.0f;
+    float smoothedCents = 0.0f;
+    juce::String detectedNote { "--" };
+    std::array<float, 4096> tunerScratch {};
+
+    juce::Rectangle<int> chaosButtonRect;
+    juce::Rectangle<int> chaosDrawerRect;
+    juce::Rectangle<int> chaosCloseRect;
+    juce::Rectangle<int> chaosTabChaosRect;
+    juce::Rectangle<int> chaosTabTunerRect;
+    juce::Rectangle<int> chaosEnableRect;
+    juce::Rectangle<int> chaosModeRect;
+    juce::Rectangle<int> chaosPresetRect;
+    std::array<juce::Rectangle<int>, 3> chaosOctRects {};
+    std::array<juce::Rectangle<int>, 3> tunerRefRects {};
+
+    juce::Image backgroundSprite;
+    juce::Image plateBgSprite;
+    juce::Image plateDarkBgSprite;
+    juce::Image logoSprite;
+    juce::Image logoBezelSprite;
+    juce::Image dividerStripSprite;
+    juce::Image screwStripSprite;
+    juce::Image ledStripSprite;
+    juce::Image badgeStripSprite;
+    juce::Image atkFrameSprite;
+    juce::Image boostFrameSprite;
+    juce::Image meterFrameSprite;
+    juce::Image statusFrameSprite;
+    juce::Image glowStripSprite;
+    juce::Image knobSprite;
+    juce::Image toggleSprite;
+
+    std::unique_ptr<SpriteLookAndFeel> spriteLookAndFeel;
+
+    int lastChannelIndex = -1;
+    bool lastPowerState = true;
+
+    void buildControls();
+    void buildIrDrawerControls();
+    void buildChaosDrawerControls();
+    void buildPresetBar();
+    void loadSprites();
+    void configureTooltips();
+    void addToggle(const char* paramId, const char* label);
+
+    float getParamPlainValue(const char* paramId, float fallback) const noexcept;
+    int getChoiceIndex(const char* paramId, int fallback) const noexcept;
+    void setParamValue(const char* paramId, float plainValue);
+    void setChoiceIndex(const char* paramId, int index);
+
+    juce::File getUserPresetsFile() const;
+    void loadUserPresets();
+    void saveUserPresets() const;
+    void refreshPresetBox(int selectId = -1);
+    void applyPresetByIndex(int presetIndex);
+    void openSavePresetDialog();
+    void deleteSelectedUserPreset();
+
+    void applyChaosPreset(int idx);
+    void updateTunerFromAudio();
+
+    bool isToggleEffectParam(const juce::String& paramId) const noexcept;
+    bool isRageChannel(int channelIndex, const juce::String& channelName) const;
+    juce::Colour getChannelColour(int channelIndex, const juce::String& channelName) const;
+    juce::Colour getBoostCharColour(const juce::String& charName, juce::Colour fallback) const;
+
+    void drawToggleSwitch(juce::Graphics& g, const juce::Rectangle<float>& bounds,
+                          const juce::String& label, bool isOn, juce::Colour ledColour) const;
+    void drawVentSlots(juce::Graphics& g, const juce::Rectangle<int>& area, juce::Colour tint) const;
+    void drawSpriteFallbackBackground(juce::Graphics& g) const;
+
+    void layoutDrawers();
+    void paintIrDrawer(juce::Graphics& g, juce::Colour accent);
+    void paintChaosDrawer(juce::Graphics& g, juce::Colour accent);
+    void openIrFileDialog();
+    bool handleDrawersMouseDown(const juce::MouseEvent& event);
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Roots96AudioProcessorEditor)
+};
