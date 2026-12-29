@@ -27,8 +27,6 @@ public:
         int wahEnIdx;
         int octEnIdx;
         int psEnIdx;
-        int thallEnIdx;
-        int boostFuzzIdx;
 
         float inputTrim;
         float preampGain;
@@ -95,8 +93,6 @@ private:
         int wahEnIdx = 0;
         int octEnIdx = 0;
         int psEnIdx = 0;
-        int thallEnIdx = 0;
-        int boostFuzzIdx = 0;
 
         float inputTrim = 5.0f;
         float preampGain = 6.5f;
@@ -131,7 +127,7 @@ private:
 
     class SpriteLookAndFeel : public juce::LookAndFeel_V4 {
     public:
-        SpriteLookAndFeel(juce::Image knobStrip, juce::Image buttonStrip, juce::Image premiumKnob);
+        SpriteLookAndFeel(juce::Image knobStrip, juce::Image buttonStrip);
 
         void setAccentColour(juce::Colour c) noexcept { accentColour = c; }
         void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
@@ -148,7 +144,6 @@ private:
     private:
         juce::Image knobStrip;
         juce::Image buttonStrip;
-        juce::Image premiumKnob;
         juce::Colour accentColour { 0xffe0b84c };
     };
 
@@ -254,7 +249,6 @@ private:
     std::array<juce::Rectangle<int>, 3> tunerRefRects {};
 
     juce::Image backgroundSprite;
-    juce::Image geminiChassisSprite;
     juce::Image plateBgSprite;
     juce::Image plateDarkBgSprite;
     juce::Image logoSprite;
@@ -270,20 +264,11 @@ private:
     juce::Image glowStripSprite;
     juce::Image knobSprite;
     juce::Image toggleSprite;
-    juce::Image premiumKnobSprite;
-    juce::Image vuFrameSprite;
-    juce::Image vuDialSprite;
-    juce::Image vuGlassSprite;
-    juce::Image vuNeedleSprite;
-    std::array<juce::Image, 8> geminiLedSprites {};
-    std::array<juce::Image, 4> geminiToggleSprites {};
-    std::array<juce::Image, 4> geminiButtonSprites {};
 
     std::unique_ptr<SpriteLookAndFeel> spriteLookAndFeel;
 
     int lastChannelIndex = -1;
     bool lastPowerState = true;
-    bool lastThallState = false;
 
     void buildControls();
     void buildIrDrawerControls();
@@ -319,7 +304,6 @@ private:
     void drawVentSlots(juce::Graphics& g, const juce::Rectangle<int>& area, juce::Colour tint) const;
     void drawSpriteFallbackBackground(juce::Graphics& g) const;
 
-    juce::Rectangle<int> computeChassisBounds() const noexcept;
     void layoutDrawers();
     void paintIrDrawer(juce::Graphics& g, juce::Colour accent);
     void paintChaosDrawer(juce::Graphics& g, juce::Colour accent);
