@@ -734,8 +734,8 @@ void Roots96AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     const float psSens01 = clamp01(getParamValue(apvts, "ps_sens", 7.0f) * 0.1f);
     const float psDepth01 = clamp01(getParamValue(apvts, "ps_depth", 6.5f) * 0.1f);
 
-    inputGain.setGain(dbToGain((trim01 - 0.5f) * 24.0f));
-    outputGain.setGain(dbToGain((out01 - 0.5f) * 24.0f) * 0.85f);
+    inputGain.setGainLinear(dbToGain((trim01 - 0.5f) * 24.0f));
+    outputGain.setGainLinear(dbToGain((out01 - 0.5f) * 24.0f) * 0.85f);
 
     juce::dsp::AudioBlock<float> block(buffer);
     inputGain.process(juce::dsp::ProcessContextReplacing<float>(block));
