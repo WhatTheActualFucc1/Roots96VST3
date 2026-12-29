@@ -14,7 +14,7 @@ juce::Image extractStripFrame(const juce::Image& strip, int frameIndex, int tota
 
 class Roots96AudioProcessorEditor : public juce::AudioProcessorEditor,
                                     private juce::Timer,
-                                    public juce::FileDragCallbacks {
+                                    public juce::FileDragAndDropTarget {
 public:
     struct FactoryPreset {
         const char* name;
