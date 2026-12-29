@@ -79,8 +79,9 @@ void Roots96AudioProcessorEditor::SpriteLookAndFeel::drawRotarySlider(
         const int w = knobStrip.getWidth();
         const int h = knobStrip.getHeight();
         const int frames = (h > w && w > 0) ? juce::jmax(1, h / w) : 1;
+        const float maxFrameF = static_cast<float>(frames - 1);
         const int frameIdx = juce::jlimit(0, frames - 1,
-                                          juce::roundToInt(juce::jlimit(0.0f, 1.0f, sliderPos) * (frames - 1)));
+                                          juce::roundToInt(juce::jlimit(0.0f, 1.0f, sliderPos) * maxFrameF));
         const auto frame = Roots96Ui::extractStripFrame(knobStrip, frameIdx, frames);
         if (frame.isValid()) {
             g.drawImage(frame, knobRect, juce::RectanglePlacement::centred);
@@ -502,35 +503,35 @@ void Roots96AudioProcessorEditor::saveUserPresets() const {
         elem->setAttribute("thall_en", p.thallEnIdx);
         elem->setAttribute("boost_fuzz", p.boostFuzzIdx);
 
-        elem->setAttribute("input_trim", p.inputTrim);
-        elem->setAttribute("preamp_gain", p.preampGain);
-        elem->setAttribute("headroom", p.headroom);
-        elem->setAttribute("grind", p.grind);
-        elem->setAttribute("thump", p.thump);
-        elem->setAttribute("bite", p.bite);
-        elem->setAttribute("clank", p.clank);
-        elem->setAttribute("mid_roar", p.midRoar);
-        elem->setAttribute("tight", p.tight);
-        elem->setAttribute("amp_sag", p.ampSag);
-        elem->setAttribute("air", p.air);
-        elem->setAttribute("output", p.output);
+        elem->setAttribute("input_trim", static_cast<double>(p.inputTrim));
+        elem->setAttribute("preamp_gain", static_cast<double>(p.preampGain));
+        elem->setAttribute("headroom", static_cast<double>(p.headroom));
+        elem->setAttribute("grind", static_cast<double>(p.grind));
+        elem->setAttribute("thump", static_cast<double>(p.thump));
+        elem->setAttribute("bite", static_cast<double>(p.bite));
+        elem->setAttribute("clank", static_cast<double>(p.clank));
+        elem->setAttribute("mid_roar", static_cast<double>(p.midRoar));
+        elem->setAttribute("tight", static_cast<double>(p.tight));
+        elem->setAttribute("amp_sag", static_cast<double>(p.ampSag));
+        elem->setAttribute("air", static_cast<double>(p.air));
+        elem->setAttribute("output", static_cast<double>(p.output));
 
-        elem->setAttribute("bass", p.bass);
-        elem->setAttribute("mid", p.mid);
-        elem->setAttribute("treble", p.treble);
-        elem->setAttribute("presence", p.presence);
-        elem->setAttribute("low_mid_cut", p.lowMidCut);
-        elem->setAttribute("gate_thr", p.gateThr);
-        elem->setAttribute("gate_rel", p.gateRel);
+        elem->setAttribute("bass", static_cast<double>(p.bass));
+        elem->setAttribute("mid", static_cast<double>(p.mid));
+        elem->setAttribute("treble", static_cast<double>(p.treble));
+        elem->setAttribute("presence", static_cast<double>(p.presence));
+        elem->setAttribute("low_mid_cut", static_cast<double>(p.lowMidCut));
+        elem->setAttribute("gate_thr", static_cast<double>(p.gateThr));
+        elem->setAttribute("gate_rel", static_cast<double>(p.gateRel));
 
-        elem->setAttribute("boost_drv", p.boostDrv);
-        elem->setAttribute("boost_lvl", p.boostLvl);
-        elem->setAttribute("boost_tone", p.boostTone);
-        elem->setAttribute("wah_sens", p.wahSens);
-        elem->setAttribute("wah_peak", p.wahPeak);
-        elem->setAttribute("wah_mix", p.wahMix);
-        elem->setAttribute("ps_sens", p.psSens);
-        elem->setAttribute("ps_depth", p.psDepth);
+        elem->setAttribute("boost_drv", static_cast<double>(p.boostDrv));
+        elem->setAttribute("boost_lvl", static_cast<double>(p.boostLvl));
+        elem->setAttribute("boost_tone", static_cast<double>(p.boostTone));
+        elem->setAttribute("wah_sens", static_cast<double>(p.wahSens));
+        elem->setAttribute("wah_peak", static_cast<double>(p.wahPeak));
+        elem->setAttribute("wah_mix", static_cast<double>(p.wahMix));
+        elem->setAttribute("ps_sens", static_cast<double>(p.psSens));
+        elem->setAttribute("ps_depth", static_cast<double>(p.psDepth));
     }
 
     root.writeTo(file);
@@ -1116,8 +1117,8 @@ void Roots96AudioProcessorEditor::buildIrDrawerControls() {
         k.slider = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag,
                                                   juce::Slider::TextBoxBelow);
         k.slider->setTextBoxStyle(juce::Slider::TextBoxBelow, false, 60, 15);
-        k.slider->setRange(d.minV, d.maxV, 0.01);
-        k.slider->setValue(d.defV, juce::dontSendNotification);
+        k.slider->setRange(static_cast<double>(d.minV), static_cast<double>(d.maxV), 0.01);
+        k.slider->setValue(static_cast<double>(d.defV), juce::dontSendNotification);
         k.slider->setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xffe0b84c));
         k.slider->setColour(juce::Slider::thumbColourId, juce::Colour(0xfff2d0a4));
         k.slider->setColour(juce::Slider::textBoxTextColourId, juce::Colour(0xfff2ece1));
@@ -1167,8 +1168,8 @@ void Roots96AudioProcessorEditor::buildChaosDrawerControls() {
         k.slider = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag,
                                                   juce::Slider::TextBoxBelow);
         k.slider->setTextBoxStyle(juce::Slider::TextBoxBelow, false, 64, 15);
-        k.slider->setRange(k.minVal, k.maxVal, 0.01);
-        k.slider->setValue(k.defaultVal, juce::dontSendNotification);
+        k.slider->setRange(static_cast<double>(k.minVal), static_cast<double>(k.maxVal), 0.01);
+        k.slider->setValue(static_cast<double>(k.defaultVal), juce::dontSendNotification);
         k.slider->setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xffe0b84c));
         k.slider->setColour(juce::Slider::thumbColourId, juce::Colour(0xfff2d0a4));
         k.slider->setColour(juce::Slider::textBoxTextColourId, juce::Colour(0xfff2ece1));
@@ -1574,8 +1575,8 @@ void Roots96AudioProcessorEditor::drawSpriteFallbackBackground(juce::Graphics& g
 
 void Roots96AudioProcessorEditor::layoutDrawers() {
     const int drawerW = 328;
-    const int irVisibleW = juce::roundToInt(drawerW * irDrawerProgress);
-    const int chaosVisibleW = juce::roundToInt(drawerW * chaosDrawerProgress);
+    const int irVisibleW = juce::roundToInt(static_cast<float>(drawerW) * irDrawerProgress);
+    const int chaosVisibleW = juce::roundToInt(static_cast<float>(drawerW) * chaosDrawerProgress);
 
     irDrawerRect = juce::Rectangle<int>(getWidth() - irVisibleW, 0, drawerW, getHeight());
     chaosDrawerRect = juce::Rectangle<int>(chaosVisibleW - drawerW, 0, drawerW, getHeight());
