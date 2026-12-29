@@ -1666,7 +1666,6 @@ void Roots96AudioProcessorEditor::layoutDrawers() {
         for (int i = 0; i < 3; ++i)
             tunerRefRects[static_cast<size_t>(i)] = juce::Rectangle<int>(innerX + i * (refW + 6), 360, refW, 30);
 
-        // Pre-FX layout
         preFxPhaserEnRect  = juce::Rectangle<int>(innerX, 92, (innerW - 8) / 2, 36);
         preFxFlangerEnRect = juce::Rectangle<int>(preFxPhaserEnRect.getRight() + 8, 92, (innerW - 8) / 2, 36);
         const int preGridTop = 154;
@@ -1851,12 +1850,13 @@ void Roots96AudioProcessorEditor::paintChaosDrawer(juce::Graphics& g, juce::Colo
         g.setColour(juce::Colour(0xff090a0d));
         g.fillRoundedRectangle(bar, 3.0f);
 
-        const float norm = (smoothedCents + 50.0f) / 100.0f;
-        const float markerX = bar.getX() + juce::jlimit(0.0f, 1.0f, norm) * bar.getWidth();
+        const float clampedNorm = juce::jlimit(0.0f, 1.0f, (smoothedCents + 50.0f) / 100.0f);
+        const float markerX = bar.getX() + clampedNorm * bar.getWidth();
         const bool inTune = detectedHz > 1.0f && std::abs(smoothedCents) < 4.0f;
 
-        g.setColour(juce::Colour(0x44ffffff));
-        g.drawVerticalLine(juce::roundToInt(bar.getCentreX()), bar.getY(), bar.getBottom());
+        g.drawVerticalLine(juce::roundToInt(bar.getCentreX()),
+                           juce::roundToInt(bar.getY()),
+                           juce::roundToInt(bar.getBottom()));
 
         g.setColour(inTune ? juce::Colour(0xff38d977) : accent);
         g.fillRoundedRectangle(markerX - 4.0f, bar.getY() - 2.0f, 8.0f, bar.getHeight() + 4.0f, 2.0f);
@@ -1928,7 +1928,7 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
 
     const juce::String boostCharText = [&]() -> juce::String {
         for (const auto& c : choices) {
-            if (c.paramId == "boost_char" && c.combo != nullptr)
+            if (juce::String(c.paramId) == "boost_char" && c.combo != nullptr)
                 return c.combo->getText();
         }
         return {};
@@ -2094,18 +2094,19 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
                 continue;
             const auto r = c.bounds.toFloat();
             const int idx = c.combo->getSelectedItemIndex();
-            const bool isToggle = isToggleEffectParam(c.paramId);
+            const juce::String pid(c.paramId);
+            const bool isToggle = isToggleEffectParam(pid);
 
             if (isToggle) {
                 const bool active = idx > 0;
-                const juce::Colour led = (c.paramId == "boost_en") ? boostLedColour : ledAccent;
+                const juce::Colour led = (pid == "boost_en") ? boostLedColour : ledAccent;
                 drawToggleSwitch(g, r, c.label, active, led);
-                if (c.paramId == "boost_en" && active) {
+                if (pid == "boost_en" && active) {
                     g.setColour(boostLedColour.withAlpha(0.32f));
                     g.drawRoundedRectangle(r.expanded(1.0f), 2.5f, 1.4f);
                 }
             } else {
-                const bool isChannel = c.paramId == "channel";
+                const bool isChannel = pid == "channel";
                 const bool active = isChannel ? true : (idx > 0);
                 const juce::Colour channelLed = ledAccent;
                 g.setColour(active ? juce::Colour(0xff1a1c22) : juce::Colour(0xff131519));
