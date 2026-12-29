@@ -27,6 +27,8 @@ public:
         int wahEnIdx;
         int octEnIdx;
         int psEnIdx;
+        int thallEnIdx;
+        int boostFuzzIdx;
 
         float inputTrim;
         float preampGain;
@@ -93,6 +95,8 @@ private:
         int wahEnIdx = 0;
         int octEnIdx = 0;
         int psEnIdx = 0;
+        int thallEnIdx = 0;
+        int boostFuzzIdx = 0;
 
         float inputTrim = 5.0f;
         float preampGain = 6.5f;
