@@ -205,8 +205,8 @@ juce::String u8(const char* s) {
     return juce::String::fromUTF8(s);
 }
 
-const std::array<Roots96AudioProcessorEditor::FactoryPreset, 5>& getFactoryPresets() {
-    static const std::array<Roots96AudioProcessorEditor::FactoryPreset, 5> presets {{
+const std::array<Roots96AudioProcessorEditor::FactoryPreset, 15>& getFactoryPresets() {
+    static const std::array<Roots96AudioProcessorEditor::FactoryPreset, 15> presets {{
         { "Groove", 0, 1, 3, 2, 0, 0, 0, 0, 0,
           5.0f, 6.5f, 4.5f, 6.5f, 6.0f, 5.5f, 5.0f, 4.5f, 5.5f, 4.5f, 4.5f, 5.5f,
           6.0f, 4.0f, 6.0f, 6.0f, 5.5f, 3.5f, 2.5f,
@@ -230,7 +230,18 @@ const std::array<Roots96AudioProcessorEditor::FactoryPreset, 5>& getFactoryPrese
         { "Fat Fuzz Thall", 2, 1, 4, 2, 0, 0, 0, 1, 1,
           5.4f, 7.5f, 4.6f, 7.4f, 6.8f, 6.2f, 5.6f, 6.0f, 6.8f, 4.2f, 5.2f, 5.5f,
           6.6f, 4.6f, 6.4f, 6.2f, 6.0f, 4.0f, 2.2f,
-          6.5f, 5.2f, 10.0f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f }
+          6.5f, 5.2f, 10.0f, 6.5f, 7.0f, 8.0f, 7.0f, 6.5f },
+
+        { "KORN - BLIND RHYTHM", 1, 1, 3, 2, 0, 0, 0, 0, 0, 5.40f, 8.00f, 4.00f, 8.00f, 7.40f, 6.80f, 6.90f, 4.20f, 7.60f, 4.00f, 6.80f, 5.20f, 6.70f, 3.80f, 7.00f, 7.20f, 5.40f, 5.00f, 2.40f, 4.20f, 5.40f, 7.00f, 6.20f, 5.40f, 6.80f, 6.50f, 6.20f },
+        { "KORN - BLIND LEAD", 1, 1, 3, 2, 0, 0, 0, 0, 0, 5.20f, 7.60f, 4.40f, 7.60f, 6.80f, 7.00f, 6.40f, 5.80f, 6.80f, 4.40f, 7.60f, 5.00f, 6.20f, 5.20f, 7.40f, 7.60f, 5.00f, 4.40f, 2.40f, 4.00f, 5.80f, 6.80f, 6.40f, 6.40f, 7.40f, 6.00f, 6.40f },
+        { "LIMP BIZKIT - BREAK STUFF", 1, 1, 1, 2, 0, 0, 0, 0, 0, 5.60f, 7.60f, 4.20f, 7.40f, 7.00f, 6.80f, 6.60f, 5.40f, 7.00f, 4.40f, 5.80f, 5.30f, 6.80f, 4.50f, 6.40f, 6.30f, 5.00f, 5.20f, 2.60f, 5.00f, 5.60f, 6.80f, 6.80f, 5.80f, 6.40f, 6.80f, 6.20f },
+        { "LIMP BIZKIT - FILTHY GROOVE", 1, 1, 4, 2, 0, 0, 0, 0, 1, 5.20f, 7.20f, 3.80f, 8.00f, 7.80f, 6.20f, 7.20f, 4.60f, 6.80f, 4.00f, 5.60f, 5.00f, 7.20f, 4.00f, 6.20f, 6.00f, 5.20f, 5.00f, 2.40f, 5.40f, 5.80f, 7.00f, 6.40f, 5.80f, 6.40f, 6.60f, 6.00f },
+        { "DEFTONES - MY OWN SUMMER", 0, 1, 3, 2, 0, 0, 0, 0, 0, 5.20f, 7.00f, 5.00f, 7.00f, 7.20f, 5.80f, 5.80f, 5.80f, 6.80f, 5.00f, 5.20f, 5.40f, 6.40f, 4.80f, 6.00f, 5.60f, 5.80f, 4.20f, 3.00f, 4.40f, 5.60f, 6.60f, 5.60f, 5.60f, 6.00f, 6.20f, 6.40f },
+        { "DEFTONES - MY OWN SUMMER WIDE", 0, 1, 3, 2, 0, 0, 0, 0, 0, 5.00f, 6.80f, 5.40f, 6.80f, 6.80f, 6.20f, 5.40f, 6.20f, 6.40f, 5.20f, 6.80f, 5.40f, 6.00f, 5.20f, 6.40f, 6.80f, 5.80f, 4.00f, 3.00f, 4.00f, 5.80f, 6.40f, 5.80f, 6.80f, 7.00f, 6.00f, 6.80f },
+        { "LEAD - STARFALL", 1, 1, 3, 2, 0, 0, 0, 0, 0, 5.00f, 7.80f, 4.60f, 7.80f, 6.60f, 7.20f, 6.40f, 6.20f, 6.80f, 4.20f, 7.80f, 5.00f, 6.00f, 5.60f, 7.20f, 7.80f, 5.00f, 3.80f, 2.00f, 4.20f, 5.80f, 6.60f, 6.40f, 7.00f, 7.60f, 6.20f, 6.80f },
+        { "LEAD - VORTEX ENGINE", 1, 1, 2, 2, 0, 0, 0, 0, 0, 5.00f, 7.20f, 4.00f, 7.60f, 6.80f, 6.80f, 7.00f, 5.20f, 6.80f, 4.20f, 7.20f, 5.00f, 6.40f, 4.80f, 6.80f, 7.20f, 5.20f, 4.20f, 2.20f, 5.00f, 5.80f, 6.80f, 6.00f, 6.40f, 7.00f, 6.40f, 6.80f },
+        { "LEAD - FEEDBACK RIOT", 1, 1, 4, 2, 1, 1, 1, 0, 1, 5.20f, 7.40f, 3.80f, 8.20f, 7.00f, 6.40f, 7.80f, 4.80f, 6.60f, 3.80f, 7.00f, 4.80f, 6.80f, 4.20f, 6.80f, 7.00f, 5.00f, 4.00f, 2.00f, 5.20f, 5.80f, 7.00f, 6.40f, 6.00f, 7.20f, 6.80f, 6.80f },
+        { "CLASSIC METAL LEAD", 1, 1, 0, 2, 0, 0, 0, 0, 0, 5.40f, 7.60f, 5.00f, 7.40f, 6.60f, 7.00f, 6.20f, 6.00f, 7.20f, 4.60f, 6.60f, 5.20f, 6.40f, 5.20f, 6.60f, 7.20f, 5.20f, 4.40f, 2.40f, 5.00f, 5.80f, 6.60f, 6.40f, 6.40f, 7.20f, 6.40f, 6.80f },
     }};
     return presets;
 }
@@ -725,6 +736,97 @@ void Roots96AudioProcessorEditor::applyPresetByIndex(int presetIndex) {
                     pr.wahSens, pr.wahPeak, pr.wahMix,
                     pr.psSens, pr.psDepth);
     }
+
+    // Extended factory presets: FX and CHAOS are stored as parameter states.
+    // Indices 0-4 are the original factory presets and deliberately keep all added FX off.
+    auto applyExtended = [this](int idx) {
+        // Clear all added effect enables first so presets never inherit stale FX states.
+        setChoiceIndex("prefx_phaser_en", 0);
+        setChoiceIndex("prefx_flanger_en", 0);
+        setChoiceIndex("postfx_rev_en", 0);
+        setChoiceIndex("postfx_shimmer_en", 0);
+        setChoiceIndex("postfx_dly_en", 0);
+        setChoiceIndex("chaos_en", 0);
+        setChoiceIndex("chaos_oct", 0);
+        setParamValue("chaos_panic", 0.0f);
+        setParamValue("chaos_amount", 0.0f);
+        setParamValue("chaos_speed", 2.5f);
+        setParamValue("chaos_rise", 1.0f);
+        setParamValue("chaos_mix", 100.0f);
+        setParamValue("chaos_out", 0.0f);
+
+        auto fx = [this](int phEn, float phRate, float phFb, float phMix,
+                         int flEn, float flRate, float flFb, float flMix,
+                         int revEn, float revMix, int shimEn, float shimMix,
+                         int dlyEn, float dlyTime, float dlyFb, float dlyAnalog, float dlyMix) {
+            setChoiceIndex("prefx_phaser_en", phEn);
+            setParamValue("prefx_phaser_rate", phRate);
+            setParamValue("prefx_phaser_fb", phFb);
+            setParamValue("prefx_phaser_mix", phMix);
+            setChoiceIndex("prefx_flanger_en", flEn);
+            setParamValue("prefx_flanger_rate", flRate);
+            setParamValue("prefx_flanger_fb", flFb);
+            setParamValue("prefx_flanger_mix", flMix);
+            setChoiceIndex("postfx_rev_en", revEn);
+            setParamValue("postfx_rev_mix", revMix);
+            setChoiceIndex("postfx_shimmer_en", shimEn);
+            setParamValue("postfx_shimmer_mix", shimMix);
+            setChoiceIndex("postfx_dly_en", dlyEn);
+            setParamValue("postfx_dly_time", dlyTime);
+            setParamValue("postfx_dly_fb", dlyFb);
+            setParamValue("postfx_dly_analog", dlyAnalog);
+            setParamValue("postfx_dly_mix", dlyMix);
+        };
+
+        switch (idx) {
+            case 5: // Korn - Blind rhythm: extra top-end without thinning the low-mid punch.
+                fx(0, 2.2f, 5.5f, 5.0f, 0, 1.8f, 5.0f, 4.5f, 0, 1.5f, 0, 1.0f, 0, 380.0f, 4.2f, 5.0f, 2.0f);
+                break;
+            case 6: // Korn lead: controlled stereo space, long but clear repeats.
+                fx(0, 2.2f, 5.5f, 5.0f, 0, 1.8f, 5.0f, 4.5f, 1, 2.0f, 0, 1.0f, 1, 460.0f, 4.0f, 3.0f, 2.8f);
+                break;
+            case 7: // Limp Bizkit - Break Stuff: dry, punchy groove.
+                fx(0, 2.2f, 5.5f, 5.0f, 0, 1.8f, 5.0f, 4.5f, 0, 1.0f, 0, 1.0f, 0, 340.0f, 3.5f, 5.0f, 1.8f);
+                break;
+            case 8: // Limp Bizkit - dirtier/fuzzier variation.
+                fx(0, 2.2f, 5.5f, 5.0f, 0, 1.8f, 5.0f, 4.5f, 0, 1.0f, 0, 1.0f, 0, 360.0f, 4.0f, 6.0f, 2.0f);
+                break;
+            case 9: // Deftones - My Own Summer: thick and mostly dry, tiny room.
+                fx(0, 2.0f, 4.0f, 3.0f, 0, 1.4f, 4.0f, 3.0f, 1, 1.2f, 0, 1.0f, 0, 420.0f, 3.5f, 4.0f, 1.5f);
+                break;
+            case 10: // Deftones - more open/atmospheric companion.
+                fx(1, 0.8f, 3.2f, 2.2f, 0, 1.4f, 4.0f, 3.0f, 1, 2.2f, 0, 1.0f, 1, 560.0f, 3.0f, 2.5f, 2.0f);
+                break;
+            case 11: // Experimental lead: wide shimmer cloud + dotted-feel delay.
+                fx(1, 3.4f, 6.0f, 4.8f, 0, 1.8f, 4.5f, 3.0f, 1, 4.6f, 1, 6.8f, 1, 620.0f, 5.0f, 2.0f, 4.2f);
+                setChoiceIndex("chaos_en", 1); setParamValue("chaos_amount", 1.4f);
+                setParamValue("chaos_speed", 2.2f); setParamValue("chaos_rise", 2.8f);
+                setChoiceIndex("chaos_oct", 1); setParamValue("chaos_mix", 28.0f); setParamValue("chaos_out", -1.0f);
+                break;
+            case 12: // Experimental lead: metallic flanger + analog delay.
+                fx(0, 2.2f, 5.5f, 5.0f, 1, 0.65f, 7.2f, 6.8f, 1, 3.0f, 0, 1.0f, 1, 390.0f, 6.0f, 8.0f, 3.4f);
+                setChoiceIndex("chaos_en", 1); setParamValue("chaos_amount", 2.8f);
+                setParamValue("chaos_speed", 6.4f); setParamValue("chaos_rise", 1.2f);
+                setChoiceIndex("chaos_oct", 0); setParamValue("chaos_mix", 18.0f); setParamValue("chaos_out", -1.5f);
+                break;
+            case 13: // Experimental lead: feedback/noise-like chaos with shimmer tail.
+                fx(1, 5.8f, 8.0f, 6.8f, 1, 0.35f, 8.0f, 7.4f, 1, 4.0f, 1, 5.8f, 1, 740.0f, 7.2f, 7.0f, 4.6f);
+                setChoiceIndex("chaos_en", 1); setParamValue("chaos_panic", 1.8f);
+                setParamValue("chaos_amount", 6.4f); setParamValue("chaos_speed", 7.0f);
+                setParamValue("chaos_rise", 4.0f); setChoiceIndex("chaos_oct", 2);
+                setParamValue("chaos_mix", 38.0f); setParamValue("chaos_out", -2.0f);
+                break;
+            case 14: // Classic metal lead: focused boost, delay and room only.
+                fx(0, 2.2f, 5.5f, 5.0f, 0, 1.8f, 5.0f, 4.5f, 1, 1.8f, 0, 1.0f, 1, 430.0f, 3.8f, 3.0f, 2.5f);
+                break;
+            default:
+                break;
+        }
+    };
+    if (presetIndex >= 5 && presetIndex <= 14)
+        applyExtended(presetIndex);
+    else if (presetIndex >= 0)
+        applyExtended(-1); // Clear FX for legacy factory and user presets that do not store FX.
 
     repaint();
 }
