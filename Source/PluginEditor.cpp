@@ -47,13 +47,13 @@ juce::Image extractStripFrame(const juce::Image& strip, int frameIndex, int tota
     const int idx = juce::jlimit(0, frames - 1, frameIndex);
 
     if (h >= w && frames > 1) {
-        const int frameH = h / frames;
+        const int frameH = juce::jmax(1, h / frames);
         const int y = juce::jlimit(0, h - frameH, idx * frameH);
         return strip.getClippedImage(juce::Rectangle<int>(0, y, w, frameH));
     }
 
     if (w > h && frames > 1) {
-        const int frameW = w / frames;
+        const int frameW = juce::jmax(1, w / frames);
         const int x = juce::jlimit(0, w - frameW, idx * frameW);
         return strip.getClippedImage(juce::Rectangle<int>(x, 0, frameW, h));
     }
@@ -373,6 +373,7 @@ Roots96AudioProcessorEditor::Roots96AudioProcessorEditor(Roots96AudioProcessor& 
 Roots96AudioProcessorEditor::~Roots96AudioProcessorEditor() {
     stopTimer();
     savePresetDialog.reset();
+    irFileChooser.reset();
 
     presetBox.setLookAndFeel(nullptr);
     applyPresetButton.setLookAndFeel(nullptr);
@@ -598,11 +599,15 @@ void Roots96AudioProcessorEditor::buildPresetBar() {
 }
 
 float Roots96AudioProcessorEditor::getParamPlainValue(const char* paramId, float fallback) const noexcept {
+    if (paramId == nullptr)
+        return fallback;
     auto* raw = audioProcessor.apvts.getRawParameterValue(paramId);
     return raw != nullptr ? raw->load() : fallback;
 }
 
 int Roots96AudioProcessorEditor::getChoiceIndex(const char* paramId, int fallback) const noexcept {
+    if (paramId == nullptr)
+        return fallback;
     if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
             audioProcessor.apvts.getParameter(paramId))) {
         return choice->getIndex();
@@ -611,6 +616,8 @@ int Roots96AudioProcessorEditor::getChoiceIndex(const char* paramId, int fallbac
 }
 
 void Roots96AudioProcessorEditor::setParamValue(const char* paramId, float plainValue) {
+    if (paramId == nullptr)
+        return;
     if (auto* param = audioProcessor.apvts.getParameter(paramId)) {
         const float norm = param->convertTo0to1(plainValue);
         param->beginChangeGesture();
@@ -620,6 +627,8 @@ void Roots96AudioProcessorEditor::setParamValue(const char* paramId, float plain
 }
 
 void Roots96AudioProcessorEditor::setChoiceIndex(const char* paramId, int index) {
+    if (paramId == nullptr)
+        return;
     if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
             audioProcessor.apvts.getParameter(paramId))) {
         const int clamped = juce::jlimit(0, choice->choices.size() - 1, index);
@@ -843,7 +852,8 @@ void Roots96AudioProcessorEditor::applyChaosPreset(int idx) {
 void Roots96AudioProcessorEditor::updateTunerFromAudio() {
     const int n = static_cast<int>(tunerScratch.size());
     audioProcessor.copyTunerSamples(tunerScratch.data(), n);
-    const float hz = detectPitchYin(tunerScratch.data(), n, audioProcessor.getSampleRateForUi());
+    const double sr = audioProcessor.getSampleRateForUi();
+    const float hz = sr > 1000.0 ? detectPitchYin(tunerScratch.data(), n, sr) : 0.0f;
 
     if (hz <= 0.0f) {
         detectedHz *= 0.85f;
@@ -954,12 +964,12 @@ void Roots96AudioProcessorEditor::loadSprites() {
     backgroundSprite   = loadFirstValidImage({ "roots96_panel_bg_png", "roots96_panel_bg" });
     plateBgSprite      = loadFirstValidImage({ "roots96_plate_bg_png", "roots96_plate_bg" });
     plateDarkBgSprite  = loadFirstValidImage({ "roots96_plate_dark_bg_png", "roots96_plate_dark_bg" });
-    logoSprite         = loadFirstValidImage({ "logo_strip_png", "roots96_logo_strip_png" });
+    logoSprite         = loadFirstValidImage({ "roots96_logo_strip_png", "logo_strip_png" });
     logoBezelSprite    = loadFirstValidImage({ "roots96_logo_bezel_strip_png" });
     dividerStripSprite = loadFirstValidImage({ "roots96_divider_strip_png" });
     screwStripSprite   = loadFirstValidImage({ "roots96_screw_strip_png" });
     ledStripSprite     = loadFirstValidImage({ "roots96_led_strip_png" });
-    badgeStripSprite   = loadFirstValidImage({ "badge_strip_png", "roots96_badge_strip_png" });
+    badgeStripSprite   = loadFirstValidImage({ "roots96_badge_strip_png", "badge_strip_png" });
     atkFrameSprite     = loadFirstValidImage({ "roots96_atk_frame_png" });
     boostFrameSprite   = loadFirstValidImage({ "roots96_boost_frame_png" });
     meterFrameSprite   = loadFirstValidImage({ "roots96_meter_frame_strip_png" });
@@ -991,8 +1001,10 @@ void Roots96AudioProcessorEditor::addToggle(const char* paramId, const char* lab
 
     slot.button = std::make_unique<juce::ToggleButton>(label);
     addChildComponent(*slot.button);
-    slot.attachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
-        audioProcessor.apvts, paramId, *slot.button);
+    if (audioProcessor.apvts.getParameter(paramId) != nullptr) {
+        slot.attachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
+            audioProcessor.apvts, paramId, *slot.button);
+    }
 
     toggles.push_back(std::move(slot));
 }
@@ -1013,8 +1025,10 @@ void Roots96AudioProcessorEditor::buildControls() {
         slot.slider->setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
 
         addAndMakeVisible(*slot.slider);
-        slot.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
-            audioProcessor.apvts, paramId, *slot.slider);
+        if (audioProcessor.apvts.getParameter(paramId) != nullptr) {
+            slot.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
+                audioProcessor.apvts, paramId, *slot.slider);
+        }
 
         knobs.push_back(std::move(slot));
     };
@@ -1028,10 +1042,12 @@ void Roots96AudioProcessorEditor::buildControls() {
         if (auto* param = dynamic_cast<juce::AudioParameterChoice*>(
                 audioProcessor.apvts.getParameter(paramId))) {
             slot.combo->addItemList(param->choices, 1);
+            addChildComponent(*slot.combo);
+            slot.attachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
+                audioProcessor.apvts, paramId, *slot.combo);
+        } else {
+            addChildComponent(*slot.combo);
         }
-        addChildComponent(*slot.combo);
-        slot.attachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
-            audioProcessor.apvts, paramId, *slot.combo);
 
         choices.push_back(std::move(slot));
     };
@@ -1179,7 +1195,7 @@ void Roots96AudioProcessorEditor::configureTooltips() {
     for (auto& k : knobs) {
         if (k.slider) {
             const auto range = k.slider->getRange();
-            k.slider->setTooltip(k.label + ": " + tipForParam(k.paramId, k.label)
+            k.slider->setTooltip(k.label + ": " + tipForParam(k.paramId != nullptr ? k.paramId : "", k.label)
                                  + " (" + juce::String(range.getStart(), 1) + ".."
                                  + juce::String(range.getEnd(), 1) + ")");
         }
@@ -1194,11 +1210,14 @@ void Roots96AudioProcessorEditor::openIrFileDialog() {
 
     const auto chooserFlags = juce::FileBrowserComponent::openMode
                             | juce::FileBrowserComponent::canSelectFiles;
-    irFileChooser->launchAsync(chooserFlags, [this](const juce::FileChooser& fc) {
+    juce::Component::SafePointer<Roots96AudioProcessorEditor> safeThis(this);
+    irFileChooser->launchAsync(chooserFlags, [safeThis](const juce::FileChooser& fc) {
+        if (safeThis == nullptr)
+            return;
         const auto result = fc.getResult();
         if (result.existsAsFile()) {
-            audioProcessor.loadImpulseResponse(result);
-            repaint();
+            safeThis->audioProcessor.loadImpulseResponse(result);
+            safeThis->repaint();
         }
     });
 }
@@ -1399,14 +1418,14 @@ void Roots96AudioProcessorEditor::mouseDown(const juce::MouseEvent& event) {
 
     for (size_t cIdx = 0; cIdx < choices.size(); ++cIdx) {
         auto& slot = choices[cIdx];
-        if (slot.combo == nullptr || !slot.bounds.contains(pos))
+        if (slot.combo == nullptr || slot.paramId == nullptr || !slot.bounds.contains(pos))
             continue;
 
         const int numItems = slot.combo->getNumItems();
         if (numItems <= 0)
             return;
 
-        const juce::String paramId = slot.paramId;
+        const juce::String paramId(slot.paramId);
         if (event.mods.isPopupMenu()) {
             juce::PopupMenu menu;
             for (int i = 0; i < numItems; ++i) {
@@ -1854,6 +1873,7 @@ void Roots96AudioProcessorEditor::paintChaosDrawer(juce::Graphics& g, juce::Colo
         const float markerX = bar.getX() + clampedNorm * bar.getWidth();
         const bool inTune = detectedHz > 1.0f && std::abs(smoothedCents) < 4.0f;
 
+        g.setColour(juce::Colour(0x55ffffff));
         g.drawVerticalLine(juce::roundToInt(bar.getCentreX()),
                            juce::roundToInt(bar.getY()),
                            juce::roundToInt(bar.getBottom()));
@@ -1928,7 +1948,7 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
 
     const juce::String boostCharText = [&]() -> juce::String {
         for (const auto& c : choices) {
-            if (juce::String(c.paramId) == "boost_char" && c.combo != nullptr)
+            if (c.combo != nullptr && c.paramId != nullptr && juce::String(c.paramId) == "boost_char")
                 return c.combo->getText();
         }
         return {};
@@ -1940,7 +1960,7 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
     const bool irActive = irDrawerProgress > 0.02f;
     const bool chaosActive = chaosDrawerProgress > 0.02f;
 
-    auto drawDarkWoodPlate = [&](const juce::Rectangle<int>& rect, float woodOpacity, float /*veilAlpha*/) {
+    auto drawDarkWoodPlate = [&](const juce::Rectangle<int>& rect, float woodOpacity, float) {
         if (rect.isEmpty())
             return;
         g.setColour(juce::Colour(0xff16181d));
@@ -2090,7 +2110,7 @@ void Roots96AudioProcessorEditor::paint(juce::Graphics& g) {
             drawToggleSwitch(g, toggles[0].bounds.toFloat(), "PWR", powerOn, ledAccent);
 
         for (const auto& c : choices) {
-            if (c.combo == nullptr)
+            if (c.combo == nullptr || c.paramId == nullptr)
                 continue;
             const auto r = c.bounds.toFloat();
             const int idx = c.combo->getSelectedItemIndex();
